@@ -52,7 +52,11 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	private static final int TAB_SPACING = 27;
 	private static final int TAB_WIDTH = 26;
 	private static final int TAB_HEIGHT = 32;
-	private static final int VISIBLE_TABS = 11;
+	private static final int VISIBLE_TABS = 10;
+	/** Centres the tabs, which leaves room on both sides for the arrows and a controller's button icons. */
+	private static final int TABS_X = (WIDTH - VISIBLE_TABS * TAB_SPACING) / 2;
+	private static final int TAB_HINT_SIZE = 16;
+	private static final int TAB_HINT_GAP = 2;
 	private static final int SLOT_SIZE = 18;
 	private static final int VISIBLE_SLOTS = 14;
 	private static final int ROW_X = 24;
@@ -148,9 +152,23 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		return settingsButton;
 	}
 
-	/** The free space between the two buttons at the bottom, for input hints. */
-	ScreenRectangle hintArea() {
-		return new ScreenRectangle(left + BOTTOM_BUTTON_WIDTH, top + HEIGHT, WIDTH - 2 * BOTTOM_BUTTON_WIDTH, BUTTON_BELOW);
+	// Free spaces for input hints.
+
+	ScreenRectangle closeHintArea() {
+		return new ScreenRectangle(left + BOTTOM_BUTTON_WIDTH, top + HEIGHT + 4, WIDTH - 2 * BOTTOM_BUTTON_WIDTH, 20);
+	}
+
+	ScreenRectangle previousTabHintArea() {
+		return tabHintArea(left + TABS_X - TAB_HINT_GAP - TAB_HINT_SIZE);
+	}
+
+	ScreenRectangle nextTabHintArea() {
+		return tabHintArea(left + TABS_X + (VISIBLE_TABS - 1) * TAB_SPACING + TAB_WIDTH + TAB_HINT_GAP);
+	}
+
+	/** Level with the tab icons, below the arrows. */
+	private ScreenRectangle tabHintArea(int x) {
+		return new ScreenRectangle(x, top - 19, TAB_HINT_SIZE, TAB_HINT_SIZE);
 	}
 
 	/** @return false once the table was closed by the server, or the player died or was replaced */
@@ -351,10 +369,10 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 
 	/** @return the tab under the mouse, or -1 */
 	private int tabAt(double mouseX, double mouseY) {
-		if (mouseY < top - TABS_ABOVE || mouseY >= top || mouseX < left) {
+		if (mouseY < top - TABS_ABOVE || mouseY >= top || mouseX < left + TABS_X) {
 			return -1;
 		}
-		int column = (int) (mouseX - left) / TAB_SPACING;
+		int column = (int) (mouseX - left - TABS_X) / TAB_SPACING;
 		int tab = selection.firstTab() + column;
 		return column < VISIBLE_TABS && tab < selection.tabs().size() ? tab : -1;
 	}
@@ -454,11 +472,11 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 
 	private void drawTab(GuiGraphics graphics, int tab) {
 		int column = tab - selection.firstTab();
-		int x = left + column * TAB_SPACING;
+		int x = left + TABS_X + column * TAB_SPACING;
 		int y = top - TABS_ABOVE;
-		String state = tab == selection.tabIndex() ? "selected_" : "unselected_";
-		// Sprite 1 joins the panel's left edge; 2 is for anywhere else.
-		graphics.blitSprite(ResourceLocation.withDefaultNamespace(TAB_SPRITE + state + (column == 0 ? 1 : 2)), x, y, TAB_WIDTH, TAB_HEIGHT);
+		// Sprite 1 would only fit a tab at the panel's left edge.
+		String state = tab == selection.tabIndex() ? "selected_2" : "unselected_2";
+		graphics.blitSprite(ResourceLocation.withDefaultNamespace(TAB_SPRITE + state), x, y, TAB_WIDTH, TAB_HEIGHT);
 		graphics.renderItem(selection.tabs().get(tab).icon(), x + 5, y + 9);
 	}
 
@@ -481,11 +499,15 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 			graphics.drawString(font, position, left + WIDTH - 8 - font.width(position), top + 6, TEXT_COLOR, false);
 		}
 		if (selection.firstTab() > 0) {
-			graphics.drawString(font, "<", left - 8, top - 18, 0xFFFFFFFF);
+			drawTabArrow(graphics, "<", previousTabHintArea());
 		}
 		if (lastVisibleTab() < selection.tabs().size()) {
-			graphics.drawString(font, ">", left + WIDTH + 2, top - 18, 0xFFFFFFFF);
+			drawTabArrow(graphics, ">", nextTabHintArea());
 		}
+	}
+
+	private void drawTabArrow(GuiGraphics graphics, String arrow, ScreenRectangle hintArea) {
+		graphics.drawCenteredString(font, arrow, hintArea.left() + TAB_HINT_SIZE / 2, hintArea.top() - 8, 0xFFFFFFFF);
 	}
 
 	private void drawRow(GuiGraphics graphics, int mouseX, int mouseY) {

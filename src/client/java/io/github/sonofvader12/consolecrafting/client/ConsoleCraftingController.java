@@ -18,7 +18,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.navigation.ScreenDirection;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 
 /**
  * Turns controller input into the screen's own actions. Controlify still decides what each button is bound to, how
@@ -26,7 +25,6 @@ import net.minecraft.network.chat.MutableComponent;
  */
 final class ConsoleCraftingController extends ScreenProcessor<ConsoleCraftingScreen> {
 	private static final int HINT_COLOR = 0xFFFFFFFF;
-	private static final int HINT_SPACING = 12;
 
 	/** About seven crafts a second while held, far below the server's limit. */
 	private final HoldRepeatHelper craftRepeat = createHoldRepeatHelper();
@@ -130,23 +128,21 @@ final class ConsoleCraftingController extends ScreenProcessor<ConsoleCraftingScr
 				|| !controller.settings().generic.guide.showScreenGuides) {
 			return;
 		}
-		drawHint(graphics, 0, "change_tab", ControlifyBindings.GUI_PREV_TAB.on(controller), ControlifyBindings.GUI_NEXT_TAB.on(controller));
-		drawHint(graphics, 1, "close", ControlifyBindings.GUI_BACK.on(controller));
+		drawHint(graphics, screen.previousTabHintArea(), ControlifyBindings.GUI_PREV_TAB.on(controller), Component.empty());
+		drawHint(graphics, screen.nextTabHintArea(), ControlifyBindings.GUI_NEXT_TAB.on(controller), Component.empty());
+		drawHint(graphics, screen.closeHintArea(), ControlifyBindings.GUI_BACK.on(controller),
+				Component.literal(" ").append(Component.translatable("consolecrafting.screen.hint.close")));
 	}
 
-	private void drawHint(GuiGraphics graphics, int line, String action, InputBinding... bindings) {
-		MutableComponent glyphs = Component.empty();
-		for (InputBinding binding : bindings) {
-			if (binding.isUnbound()) {
-				return;
-			}
-			glyphs.append(binding.inputGlyph());
+	private static void drawHint(GuiGraphics graphics, ScreenRectangle area, InputBinding binding, Component label) {
+		if (binding.isUnbound()) {
+			return;
 		}
 		Font font = minecraft.font;
-		ScreenRectangle area = screen.hintArea();
-		Component hint = glyphs.copy().append(" ").append(Component.translatable("consolecrafting.screen.hint." + action));
+		Component glyph = binding.inputGlyph();
+		Component hint = Component.empty().append(glyph).append(label);
 		// A long translation must not run into the buttons.
-		Component shown = font.width(hint) <= area.width() ? hint : glyphs;
-		graphics.drawCenteredString(font, shown, area.left() + area.width() / 2, area.top() + 4 + line * HINT_SPACING, HINT_COLOR);
+		Component shown = font.width(hint) <= area.width() ? hint : glyph;
+		graphics.drawCenteredString(font, shown, area.left() + area.width() / 2, area.top() + (area.height() - 8) / 2, HINT_COLOR);
 	}
 }

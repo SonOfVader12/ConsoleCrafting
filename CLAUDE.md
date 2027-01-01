@@ -85,7 +85,7 @@ Controller input is in `ConsoleCraftingController`, a Controlify `ScreenProcesso
 - The screen overrides `setInitialFocus` to do nothing. Otherwise Controlify or the keyboard would give a button the focus, which competes with the selected recipe.
 - Buttons act on the press, not on the release like most Controlify screens, so that a button held since before the screen opened does nothing. Holding A repeats about seven times a second.
 - The virtual mouse is off here unless the player turns it on, and then Controlify handles everything except changing tabs.
-- Hints for actions without a button of their own go between the two bottom buttons, the only free space at 320x240.
+- Hints for actions without a button of their own go beside the tabs (previous and next tab) and between the two bottom buttons (close). Controlify's icons are 16 pixels wide, so at 320x240 only 10 tabs fit between them. The same 10 show without a controller, so that the tabs do not move when the input changes.
 
 The settings are in `src/main/.../settings/`: `Settings` reads and writes `config/consolecrafting/settings.json`. It sits in common code only so that it can be unit tested; only the client may use it, through `ConsoleCraftingClient.settings()`. `SettingsScreen` opens from a button on the console screen, a key that is unbound by default (`SettingsKey`), and Mod Menu. Behaviors to keep:
 
