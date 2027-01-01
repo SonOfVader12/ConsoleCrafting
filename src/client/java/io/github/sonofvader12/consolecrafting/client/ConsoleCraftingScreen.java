@@ -3,6 +3,8 @@ package io.github.sonofvader12.consolecrafting.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.sonofvader12.consolecrafting.craft.CraftPlanner;
 import io.github.sonofvader12.consolecrafting.craft.CraftStatus;
+import io.github.sonofvader12.consolecrafting.tabs.HeldKeys;
+import io.github.sonofvader12.consolecrafting.tabs.RecipeSearch;
 import io.github.sonofvader12.consolecrafting.tabs.ResolvedTabs;
 import io.github.sonofvader12.consolecrafting.tabs.TabSelection;
 import java.util.ArrayList;
@@ -12,8 +14,10 @@ import java.util.Map;
 import java.util.Optional;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -21,16 +25,20 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.MenuAccess;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * Tabs on top, a row of recipes whose variants scroll up and down, and below that the ingredients and inventory.
+ * Search results from every tab can take the place of the row.
  * Only asks the server to craft; what it shows as craftable is a prediction.
  */
 public class ConsoleCraftingScreen extends Screen implements MenuAccess<CraftingMenu> {
@@ -67,6 +75,18 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	private static final int INVENTORY_Y = 91;
 	private static final int HOTBAR_Y = 149;
 
+	// Between the selected tab, which covers the panel's edge, and the variant above the selected slot.
+	private static final int SEARCH_WIDTH = 96;
+	private static final int SEARCH_HEIGHT = 13;
+	private static final int SEARCH_X = WIDTH - 8 - SEARCH_WIDTH;
+	private static final int SEARCH_Y = 5;
+	private static final int SEARCH_HINT_X = SEARCH_X - 2 - 16;
+	private static final int SEARCH_MAX_LENGTH = 64;
+
+	/** Keys that could craft or close if they are still held from before this screen came up. */
+	private static final int[] KEYS_TO_RELEASE = {InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER,
+			InputConstants.KEY_SPACE, InputConstants.KEY_ESCAPE};
+
 	private static final int TEXT_COLOR = 0xFF404040;
 	private static final int GREYED_OUT = 0xB08B8B8B;
 	private static final int MISSING_BEHIND = 0x80FF0000;
@@ -86,6 +106,13 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	private List<ItemStack> knownInventory = List.of();
 	private ResolvedTabs knownTabs;
 	private TabSelection selection;
+	private final HeldKeys heldKeys = new HeldKeys();
+	/** Kept when the widgets are rebuilt, because an on-screen keyboard on top of this screen holds on to it. */
+	private EditBox searchBox;
+	private String searchedText = "";
+	/** Null until the first search in these tabs and this language. */
+	private RecipeSearch recipeSearch;
+	private Language knownLanguage;
 	private List<CraftPlanner.Cell> ingredients = List.of();
 	private Button craftButton;
 	private Button regularGridButton;
@@ -122,6 +149,14 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 				button -> openRegularGrid()).bounds(left + WIDTH - BOTTOM_BUTTON_WIDTH, top + HEIGHT + 4, BOTTOM_BUTTON_WIDTH, 20).build());
 		settingsButton = addRenderableWidget(Button.builder(Component.translatable("consolecrafting.screen.settings"),
 				button -> openSettings()).bounds(left, top + HEIGHT + 4, BOTTOM_BUTTON_WIDTH, 20).build());
+		if (searchBox == null) {
+			searchBox = new EditBox(font, SEARCH_WIDTH, SEARCH_HEIGHT, Component.translatable("consolecrafting.screen.search"));
+			searchBox.setMaxLength(SEARCH_MAX_LENGTH);
+			searchBox.setHint(Component.translatable("consolecrafting.screen.search.hint").withStyle(ChatFormatting.GRAY));
+			searchBox.setResponder(this::searchFor);
+		}
+		searchBox.setPosition(left + SEARCH_X, top + SEARCH_Y);
+		addRenderableWidget(searchBox);
 		refresh();
 		if (selection != null) {
 			// This also runs after a resize or a visit to the settings, when nothing else would label the new button.
@@ -134,12 +169,48 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	protected void setInitialFocus() {
 	}
 
+	@Override
+	protected void rebuildWidgets() {
+		boolean typing = isTyping();
+		super.rebuildWidgets();
+		if (typing) {
+			setFocused(searchBox);
+		}
+	}
+
+	/** Runs when the screen opens and when it comes back from the settings. */
+	@Override
+	public void added() {
+		// What happened to the keys meanwhile went to another screen.
+		heldKeys.clear();
+		long window = Minecraft.getInstance().getWindow().getWindow();
+		for (int key : KEYS_TO_RELEASE) {
+			if (InputConstants.isKeyDown(window, key)) {
+				heldKeys.press(key);
+			}
+		}
+		heldKeys.spend();
+	}
+
 	void openRegularGrid() {
-		CraftingScreenSwap.openVanilla(menu, title);
+		onceOnTop(() -> CraftingScreenSwap.openVanilla(menu, title));
 	}
 
 	void openSettings() {
-		minecraft.setScreen(new SettingsScreen(this));
+		onceOnTop(() -> minecraft.setScreen(new SettingsScreen(this)));
+	}
+
+	/** An on-screen keyboard passes clicks on to this screen and then puts it back, over anything the click opened. */
+	private void onceOnTop(Runnable open) {
+		if (minecraft.screen == this) {
+			open.run();
+			return;
+		}
+		minecraft.tell(() -> {
+			if (minecraft.screen == this) {
+				open.run();
+			}
+		});
 	}
 
 	Button craftButton() {
@@ -154,7 +225,19 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		return settingsButton;
 	}
 
+	EditBox searchBox() {
+		return searchBox;
+	}
+
+	HeldKeys heldKeys() {
+		return heldKeys;
+	}
+
 	// Free spaces for input hints.
+
+	ScreenRectangle searchHintArea() {
+		return new ScreenRectangle(left + SEARCH_HINT_X, top + SEARCH_Y, 16, SEARCH_HEIGHT);
+	}
 
 	ScreenRectangle closeHintArea() {
 		return new ScreenRectangle(left + BOTTOM_BUTTON_WIDTH, top + HEIGHT + 4, WIDTH - 2 * BOTTOM_BUTTON_WIDTH, 20);
@@ -192,7 +275,7 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		refresh();
 		// Holding Enter always asks a few times too often, because the last crafts are not back yet when the
 		// ingredients run out. The craft button explains that already, so a message would only be noise.
-		if (reason.isPresent() && reason.get() == status(requested != null ? requested : selection.variant())) {
+		if (reason.isPresent() && reason.equals(Optional.ofNullable(requested).or(selection::variant).map(this::status))) {
 			return;
 		}
 		message = text;
@@ -214,6 +297,8 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 			statuses.clear();
 		}
 
+		TabSelection earlier = selection;
+		Optional<ResourceLocation> earlierRecipe = earlier == null ? Optional.empty() : selectedRecipe();
 		ResolvedTabs tabs = ClientTabs.current();
 		boolean tabsChanged = tabs != knownTabs;
 		if (tabsChanged) {
@@ -222,7 +307,6 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 			}
 			knownTabs = tabs;
 			statuses.clear();
-			TabSelection earlier = selection;
 			selection = new TabSelection(tabs, VISIBLE_TABS, VISIBLE_SLOTS, this::isCraftable);
 			selection.selectTab(lastTab);
 			if (earlier != null) {
@@ -230,15 +314,45 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 				selection.restore(earlier);
 			}
 		}
-		if (inventoryChanged || tabsChanged || ingredients.isEmpty()) {
+		// A different object after every change of language or resource packs, and both can change names.
+		boolean namesChanged = Language.getInstance() != knownLanguage;
+		knownLanguage = Language.getInstance();
+		if (tabsChanged || namesChanged) {
+			recipeSearch = null;
+			if (earlier != null && earlier.isSearching()) {
+				selection.updateResults(find(searchedText), earlierRecipe);
+			}
+		}
+		if (earlier != null && !selectedRecipe().equals(earlierRecipe)) {
+			heldKeys.spend();
+		}
+		if (inventoryChanged || tabsChanged || namesChanged || ingredients.isEmpty()) {
 			showSelected();
 		}
 	}
 
+	private Optional<ResourceLocation> selectedRecipe() {
+		return selection.variant().map(ResolvedTabs.Variant::recipeId);
+	}
+
+	private List<ResolvedTabs.Slot> find(String text) {
+		if (recipeSearch == null) {
+			recipeSearch = new RecipeSearch(knownTabs, variant -> variant.result().getHoverName().getString());
+		}
+		return recipeSearch.find(text);
+	}
+
 	private void showSelected() {
-		CraftingRecipe recipe = recipe(selection.variant());
+		if (selection.variant().isEmpty()) {
+			ingredients = List.of();
+			craftButton.active = false;
+			craftButton.setMessage(Component.translatable("consolecrafting.screen.nothing_selected"));
+			return;
+		}
+		ResolvedTabs.Variant variant = selection.variant().get();
+		CraftingRecipe recipe = recipe(variant);
 		ingredients = recipe == null ? List.of() : CraftPlanner.preview(recipe, knownInventory);
-		CraftStatus status = status(selection.variant());
+		CraftStatus status = status(variant);
 		craftButton.active = status == CraftStatus.CRAFTED;
 		craftButton.setMessage(Component.translatable("consolecrafting.screen." + switch (status) {
 			case CRAFTED -> "craft";
@@ -278,24 +392,83 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	}
 
 	private void requestCraft() {
-		if (isCraftable(selection.variant())) {
-			requested = selection.variant();
-			CraftRequestSender.requestCraft(selection.variant().recipeId());
-		}
+		selection.variant().filter(this::isCraftable).ifPresent(variant -> {
+			requested = variant;
+			CraftRequestSender.requestCraft(variant.recipeId());
+		});
 	}
 
 	void requestCraftWithSound() {
-		if (isCraftable(selection.variant())) {
+		if (selection.variant().filter(this::isCraftable).isPresent()) {
 			minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
 			requestCraft();
 		}
+	}
+
+	// --- Search ---
+
+	/** While typing, keys belong to the search box. Otherwise they control the recipes, or the results if there is a search. */
+	boolean isTyping() {
+		return getFocused() == searchBox;
+	}
+
+	/** Nothing held carries over, so the key that gets here types nothing. */
+	void startTyping() {
+		heldKeys.spend();
+		setFocused(searchBox);
+	}
+
+	/** Keeps the search. Nothing held carries over, so the key that gets here does not craft, close or change tab. */
+	void stopTyping() {
+		if (!isTyping()) {
+			return;
+		}
+		heldKeys.spend();
+		setFocused(null);
+		if (!RecipeSearch.isSearch(searchBox.getValue())) {
+			// Spaces alone would look like an empty box without its hint.
+			searchBox.setValue("");
+		}
+	}
+
+	/** Back to the tab and recipe from before the search. */
+	private void endSearch() {
+		if (isTyping() || selection.isSearching()) {
+			heldKeys.spend();
+			setFocused(null);
+			searchBox.setValue("");
+		}
+	}
+
+	/** Called by the search box after every change. */
+	private void searchFor(String text) {
+		String stripped = text.strip();
+		if (stripped.equals(searchedText)) {
+			return;
+		}
+		searchedText = stripped;
+		if (RecipeSearch.isSearch(stripped)) {
+			selection.showResults(find(stripped));
+		} else {
+			selection.leaveSearch();
+		}
+		showSelected();
 	}
 
 	// --- Input ---
 
 	@Override
 	public boolean keyPressed(int key, int scanCode, int modifiers) {
-		if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER || key == InputConstants.KEY_SPACE) {
+		if (!heldKeys.press(key)) {
+			return true;
+		}
+		if (isTyping()) {
+			return keyPressedWhileTyping(key, scanCode, modifiers);
+		}
+		if (key == InputConstants.KEY_F && isShortcut(modifiers)) {
+			searchBox.moveCursorToEnd(false);
+			startTyping();
+		} else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER || key == InputConstants.KEY_SPACE) {
 			requestCraftWithSound();
 		} else if (key == InputConstants.KEY_TAB) {
 			moveTab(hasShiftDown() ? -1 : 1);
@@ -312,15 +485,64 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		} else if (key == InputConstants.KEY_DOWN || minecraft.options.keyDown.matches(key, scanCode)) {
 			moveVariant(1);
 		} else if (minecraft.options.keyInventory.matches(key, scanCode)) {
-			onClose();
+			close();
 		} else {
 			return super.keyPressed(key, scanCode, modifiers);
 		}
 		return true;
 	}
 
+	/** Uses up every key, so that none of them does what it does on the rest of the screen. */
+	private boolean keyPressedWhileTyping(int key, int scanCode, int modifiers) {
+		switch (key) {
+			case InputConstants.KEY_ESCAPE -> onClose();
+			case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER, InputConstants.KEY_TAB, InputConstants.KEY_DOWN -> {
+				stopTyping();
+				triggerImmediateNarration(true);
+			}
+			case InputConstants.KEY_PAGEUP -> moveTab(-1);
+			case InputConstants.KEY_PAGEDOWN -> moveTab(1);
+			default -> searchBox.keyPressed(key, scanCode, modifiers);
+		}
+		return true;
+	}
+
+	/** Ctrl, or Cmd on a Mac. Not AltGr, which arrives as Ctrl and Alt. */
+	private static boolean isShortcut(int modifiers) {
+		int shortcut = Minecraft.ON_OSX ? GLFW.GLFW_MOD_SUPER : GLFW.GLFW_MOD_CONTROL;
+		return (modifiers & (GLFW.GLFW_MOD_SUPER | GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SHIFT)) == shortcut;
+	}
+
+	@Override
+	public boolean keyReleased(int key, int scanCode, int modifiers) {
+		heldKeys.release(key);
+		return super.keyReleased(key, scanCode, modifiers);
+	}
+
+	@Override
+	public boolean charTyped(char character, int modifiers) {
+		if (heldKeys.isLatestSpent()) {
+			return true;
+		}
+		// By character, because which key makes a slash depends on the keyboard layout.
+		if (!isTyping() && character == '/') {
+			searchBox.moveCursorToEnd(false);
+			startTyping();
+			return true;
+		}
+		return super.charTyped(character, modifiers);
+	}
+
 	@Override
 	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		if (!searchBox.isMouseOver(mouseX, mouseY)) {
+			stopTyping();
+		} else if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+			startTyping();
+		} else if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
+			searchBox.setValue("");
+			return true;
+		}
 		if (super.mouseClicked(mouseX, mouseY, button)) {
 			return true;
 		}
@@ -329,6 +551,7 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		}
 		int tab = tabAt(mouseX, mouseY);
 		if (tab >= 0) {
+			endSearch();
 			selection.selectTab(tab);
 			selectionChanged();
 			return true;
@@ -366,6 +589,7 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	}
 
 	void moveTab(int by) {
+		endSearch();
 		selection.moveTab(by);
 		selectionChanged();
 	}
@@ -405,8 +629,19 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		return (int) Math.floor((mouseY - top - ROW_Y) / SLOT_SIZE);
 	}
 
+	/** Esc and Controlify's virtual mouse come here. Leaves the search first, if there is one. */
 	@Override
 	public void onClose() {
+		if (isTyping() || selection.isSearching()) {
+			endSearch();
+			triggerImmediateNarration(true);
+		} else {
+			close();
+		}
+	}
+
+	/** Leaves the table. */
+	void close() {
 		minecraft.player.closeContainer();
 	}
 
@@ -417,9 +652,16 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 
 	@Override
 	protected void updateNarrationState(NarrationElementOutput output) {
-		ItemStack result = selection.variant().result();
-		output.add(NarratedElementType.TITLE, Component.literal(selection.tab().name() + ", " + result.getCount() + " ")
-				.append(result.getHoverName()).append(", ").append(craftButton.getMessage()));
+		MutableComponent shown = Component.empty().append(rowName()).append(", ");
+		selection.variant().map(ResolvedTabs.Variant::result).ifPresentOrElse(
+				result -> shown.append(result.getCount() + " ").append(result.getHoverName()).append(", ").append(craftButton.getMessage()),
+				() -> shown.append(Component.translatable("consolecrafting.screen.search.no_matches")));
+		if (isTyping()) {
+			searchBox.updateNarration(output);
+			output.add(NarratedElementType.HINT, shown);
+		} else {
+			output.add(NarratedElementType.TITLE, shown);
+		}
 	}
 
 	// --- Drawing ---
@@ -428,13 +670,15 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		renderTransparentBackground(graphics);
 		for (int tab = selection.firstTab(); tab < lastVisibleTab(); tab++) {
-			if (tab != selection.tabIndex()) {
+			if (selection.isSearching() || tab != selection.tabIndex()) {
 				drawTab(graphics, tab);
 			}
 		}
 		drawPanel(graphics);
-		// After the panel, so the selected tab covers its edge.
-		drawTab(graphics, selection.tabIndex());
+		if (!selection.isSearching()) {
+			// After the panel, so the selected tab covers its edge.
+			drawTab(graphics, selection.tabIndex());
+		}
 	}
 
 	@Override
@@ -459,7 +703,7 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		}
 	}
 
-	/** Covers the tab's name. Text too long for one line grows upwards over the tabs, never down over the recipes. */
+	/** Covers the tab's name and the search box. Text too long for one line grows upwards over the tabs, never down over the recipes. */
 	private void drawMessage(GuiGraphics graphics) {
 		if (currentMessage().isEmpty()) {
 			return;
@@ -488,7 +732,7 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		int x = left + TABS_X + column * TAB_SPACING;
 		int y = top - TABS_ABOVE;
 		// Sprite 1 would only fit a tab at the panel's left edge.
-		String state = tab == selection.tabIndex() ? "selected_2" : "unselected_2";
+		String state = !selection.isSearching() && tab == selection.tabIndex() ? "selected_2" : "unselected_2";
 		graphics.blitSprite(ResourceLocation.withDefaultNamespace(TAB_SPRITE + state), x, y, TAB_WIDTH, TAB_HEIGHT);
 		graphics.renderItem(selection.tabs().get(tab).icon(), x + 5, y + 9);
 	}
@@ -506,11 +750,14 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	}
 
 	private void drawHeader(GuiGraphics graphics) {
-		graphics.drawString(font, selection.tab().name(), left + 8, top + 6, TEXT_COLOR, false);
+		int nameEnd = SEARCH_HINT_X - 4;
 		if (selection.variantCount() > 1) {
 			String position = (selection.variantIndex() + 1) + "/" + selection.variantCount();
-			graphics.drawString(font, position, left + WIDTH - 8 - font.width(position), top + 6, TEXT_COLOR, false);
+			nameEnd -= font.width(position);
+			graphics.drawString(font, position, left + nameEnd, top + 7, TEXT_COLOR, false);
+			nameEnd -= 6;
 		}
+		graphics.drawString(font, shorten(rowName().getString(), nameEnd - 8), left + 8, top + 7, TEXT_COLOR, false);
 		if (selection.firstTab() > 0) {
 			drawTabArrow(graphics, "<", previousTabHintArea());
 		}
@@ -519,12 +766,21 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		}
 	}
 
+	private Component rowName() {
+		return selection.isSearching() ? Component.translatable("consolecrafting.screen.search.results") : Component.literal(selection.tab().name());
+	}
+
 	private void drawTabArrow(GuiGraphics graphics, String arrow, ScreenRectangle hintArea) {
 		graphics.drawCenteredString(font, arrow, hintArea.left() + TAB_HINT_SIZE / 2, hintArea.top() - 8, 0xFFFFFFFF);
 	}
 
 	private void drawRow(GuiGraphics graphics, int mouseX, int mouseY) {
 		int y = top + ROW_Y;
+		if (selection.slots().isEmpty()) {
+			String text = shorten(Component.translatable("consolecrafting.screen.search.no_matches").getString(), VISIBLE_SLOTS * SLOT_SIZE);
+			graphics.drawString(font, text, left + (WIDTH - font.width(text)) / 2, y + 5, TEXT_COLOR, false);
+			return;
+		}
 		int last = Math.min(selection.firstSlot() + VISIBLE_SLOTS, selection.slots().size());
 		for (int slot = selection.firstSlot(); slot < last; slot++) {
 			drawVariant(graphics, selection.variantOf(slot), slotX(slot), y, mouseX, mouseY);
@@ -560,8 +816,8 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	}
 
 	private void drawIngredients(GuiGraphics graphics, int mouseX, int mouseY) {
-		ItemStack result = selection.variant().result();
-		graphics.drawString(font, shorten(result.getHoverName().getString(), INVENTORY_X - GRID_X - 6),
+		ItemStack result = selection.variant().map(ResolvedTabs.Variant::result).orElse(ItemStack.EMPTY);
+		graphics.drawString(font, shorten(result.isEmpty() ? "" : result.getHoverName().getString(), INVENTORY_X - GRID_X - 6),
 				left + GRID_X, top + GRID_Y - 11, TEXT_COLOR, false);
 
 		for (int position = 0; position < 9; position++) {

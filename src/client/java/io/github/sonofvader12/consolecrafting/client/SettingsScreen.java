@@ -53,11 +53,6 @@ public class SettingsScreen extends Screen {
 		}
 	}
 
-	/** @return the crafting screen underneath, or null */
-	ConsoleCraftingScreen craftingScreen() {
-		return parent instanceof ConsoleCraftingScreen crafting ? crafting : null;
-	}
-
 	@Override
 	public void onClose() {
 		if (parent instanceof ConsoleCraftingScreen crafting) {

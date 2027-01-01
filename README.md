@@ -6,6 +6,7 @@ A Fabric mod for Minecraft Java 1.21.1 that replaces the crafting table screen w
 
 - Every recipe with a fixed result is visible from the start, sorted into tabs. What you can't make is greyed out, with the missing ingredients in red.
 - Variants such as wood types and colors share one slot that you scroll through.
+- Search finds recipes by name in every tab at once. Type the words in any order; capitals and accents don't matter.
 - Built-in tabs for vanilla and [Cobblemon](https://modrinth.com/mod/cobblemon) items. Cobblemon is optional.
 - Recipes from other mods get a tab named after their mod automatically.
 - The server checks and performs every craft, and tells you why if it refuses one.
@@ -32,9 +33,14 @@ The [install guide](docs/installing.md) has the steps, the tested versions and h
 | Change variant | Up/Down or W/S | Scroll over it, or click the one above or below | D-pad or left stick, up/down |
 | Change tab | Tab, Shift+Tab, or Page Up/Down | Click it, or scroll over the tabs | LB/RB |
 | Craft | Enter or Space | Click the selected recipe, or Craft | A, hold to repeat |
-| Close | E or Esc | | B |
+| Search | / or Ctrl+F | Click the search box | Press the left stick |
+| From the search box to the results | Enter, Tab or Down | Click a result | B closes the on-screen keyboard |
+| Clear the search | Esc | Right-click the search box | B |
+| Close | E, or Esc when there is no search | | B when there is no search |
 | Regular grid | | Click Regular grid | Y |
 | Settings | | Click Settings | X |
+
+While you type, every letter and Space goes into the search box. Changing the tab also leaves the search.
 
 These are Controlify's default buttons. If you change them in Controlify, this screen and its hints follow. The View button (Back) switches on Controlify's virtual mouse, for example to read item tooltips.
 

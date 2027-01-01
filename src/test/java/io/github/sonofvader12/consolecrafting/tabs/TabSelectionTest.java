@@ -1,10 +1,13 @@
 package io.github.sonofvader12.consolecrafting.tabs;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
@@ -95,6 +98,85 @@ class TabSelectionTest {
 	}
 
 	@Test
+	void searchResultsReplaceTheRowUntilTheSearchEnds() {
+		TabSelection selection = select(Set.of("x/1/1"), tab("a", 1), tab("b", 1, 3));
+		selection.selectTab("b");
+		selection.selectSlot(1);
+		selection.moveVariant(2);
+
+		selection.showResults(tab("x", 1, 2, 1, 1).slots());
+		assertTrue(selection.isSearching());
+		assertEquals("x/0/0", selected(selection));
+		assertEquals("b", selection.tab().id());
+		selection.moveSlot(1);
+		assertEquals("x/1/1", selected(selection));
+		selection.moveSlot(2);
+		assertEquals(1, selection.firstSlot());
+
+		selection.leaveSearch();
+		assertFalse(selection.isSearching());
+		assertEquals("b/1/2", selected(selection));
+		assertEquals(0, selection.firstSlot());
+	}
+
+	@Test
+	void changingTabLeavesTheSearchAndCountsFromTheTabBeforeIt() {
+		TabSelection selection = select(Set.of(), tab("a", 1), tab("b", 1), tab("c", 1));
+		selection.selectTab("b");
+
+		selection.showResults(tab("x", 1).slots());
+		selection.moveTab(1);
+		assertFalse(selection.isSearching());
+		assertEquals("c/0/0", selected(selection));
+
+		selection.showResults(tab("x", 1).slots());
+		selection.selectTab("missing");
+		assertTrue(selection.isSearching());
+		selection.selectTab("c");
+		assertEquals("c/0/0", selected(selection));
+	}
+
+	@Test
+	void noResultsMeansNothingIsSelected() {
+		TabSelection selection = select(Set.of(), tab("a", 2));
+		selection.showResults(List.of());
+
+		selection.moveSlot(1);
+		selection.moveVariant(1);
+		assertEquals("nothing", selected(selection));
+		assertEquals(0, selection.variantCount());
+		assertEquals(0, selection.variantIndex());
+		assertTrue(selection.slots().isEmpty());
+
+		selection.leaveSearch();
+		assertEquals("a/0/0", selected(selection));
+	}
+
+	@Test
+	void newTabsKeepTheSelectedResultAndTheTabBehindIt() {
+		TabSelection earlier = select(Set.of(), tab("a", 1), tab("b", 1, 2));
+		earlier.selectTab("b");
+		earlier.selectSlot(1);
+		earlier.moveVariant(1);
+		earlier.showResults(tab("x", 1, 3).slots());
+		earlier.selectSlot(1);
+		earlier.moveVariant(2);
+		Optional<ResourceLocation> recipe = earlier.variant().map(ResolvedTabs.Variant::recipeId);
+
+		TabSelection later = select(Set.of("x/1/0"), tab("new", 1), tab("b", 1, 2));
+		later.restore(earlier);
+		assertEquals("b/1/1", selected(later));
+		later.updateResults(tab("x", 1, 3, 1).slots(), recipe);
+		assertEquals("x/1/2", selected(later));
+		later.updateResults(tab("y", 1).slots(), recipe);
+		assertEquals("y/0/0", selected(later));
+		later.updateResults(List.of(), recipe);
+		assertEquals("nothing", selected(later));
+		later.leaveSearch();
+		assertEquals("b/1/1", selected(later));
+	}
+
+	@Test
 	void refusesAnEmptyLayout() {
 		assertThrows(IllegalArgumentException.class, () -> select(Set.of()));
 	}
@@ -117,6 +199,6 @@ class TabSelectionTest {
 	}
 
 	private static String selected(TabSelection selection) {
-		return selection.variant().recipeId().getPath();
+		return selection.variant().map(variant -> variant.recipeId().getPath()).orElse("nothing");
 	}
 }
