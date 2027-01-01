@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Milestones 2 to 6 are done: the server-checked craft request, tabs loaded from files and synced from the server, the console screen that shows them, a settings menu with an on/off switch, and controller support. Controller support was tested in the dev client with a real Xbox controller; other controllers and remapped buttons are untested. EMI below is planned, not built. Cobblemon 1.8.4 loads in dev runs and game tests, and `EveryRecipeGameTest` checks that every loaded recipe with a fixed result can be crafted.
+Milestones 2 to 6 are done: the server-checked craft request, tabs loaded from files and synced from the server, the console screen that shows them, a settings menu with an on/off switch, and controller support. Controller support was tested in the dev client with a real Xbox controller; other controllers and remapped buttons are untested. Milestone 7 is partly done: the install guide and release checklist are written, and the built jar was run outside the dev environment, but the playtest with two players and a real launcher is still to do. EMI below is planned, not built. Cobblemon 1.8.4 loads in dev runs and game tests, and `EveryRecipeGameTest` checks that every loaded recipe with a fixed result can be crafted.
 
 ## Commands
 
@@ -20,6 +20,8 @@ On Windows use `.\gradlew.bat` in PowerShell, or `./gradlew` in Git Bash.
 
 `runClient` and `runServer` share the `run/` folder, and so the same `config/consolecrafting/tabs/` files. To tell a player's tabs from the server's, give one of them its own folder with a Loom run config that sets `runDir`.
 
+To release, follow `docs/release-checklist.md`. `clean` deletes all of `build/`, including any notes or logs saved there.
+
 No linter is configured.
 
 ## Code layout and build
@@ -28,6 +30,8 @@ No linter is configured.
 - Names come from official Mojang mappings (`ResourceLocation`, `ItemStack`), not Yarn. Many Fabric examples use Yarn names.
 - Unit tests run through `fabric-loader-junit`. Tests that touch items or registries must call `SharedConstants.tryDetectVersion()` and `Bootstrap.bootStrap()` first, as in `MinecraftBootstrapTest`.
 - Loom is pinned to 1.17.x in `gradle.properties` because 1.18 and newer need Java 25 to run. The project uses Java 21.
+- The minimums in `fabric.mod.json` are the versions tested, not proven limits. Keep the loader one in the form `>=x.y.z`, which the deploy script reads. Below 0.20.0 it would also make the loader apply this mod's mixins with older compatibility rules.
+- The jar has no refmap, and that is correct: Loom writes the intermediary names straight into the mixins.
 - Cobblemon is a local runtime mod only: never compile against it or bundle it. Loom drops the libraries inside its jar, so `build.gradle` lists them by hand, and the Kotlin plugin is there only so Loom remaps Cobblemon correctly. When updating Cobblemon, update those versions in `gradle.properties` to match the new jar's `META-INF/jars`. If a run hangs at startup, look for an "Uncaught exception in thread Cobblemon Showdown" error in the log.
 - Mod Menu is optional: compiled against by the client code only, present in dev runs, never bundled. Only `ModMenuIntegration` may reference its classes, and only the `modmenu` entrypoint loads it. Text Placeholder API is there only because Mod Menu requires it.
 - Controlify is optional in the same way. Only `ControlifyIntegration` and `ConsoleCraftingController` may reference its classes, and only the `controlify` entrypoint loads them. YACL is there only because Controlify requires it. Loom drops the libraries inside both jars, so the `extractControlifyLibraries` task takes them out of those jars for dev runs. Controlify is LGPL: compile against it, but never copy its code.
@@ -133,6 +137,6 @@ Each tab is one JSON file in `config/consolecrafting/tabs/`; adding a tab must n
 4. Screen with variants and missing-ingredient display (done)
 5. Settings menu with the on/off switch (done)
 6. Controller navigation (done)
-7. Playtest, then package the modpack
+7. Package for friends: install guide (`docs/installing.md`) and release checklist (`docs/release-checklist.md`) (done); playtest by following the checklist (to do)
 
 Stretch goals, in order: search, an in-game tab editor that saves to the same config files, EMI integration.
