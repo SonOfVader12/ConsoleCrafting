@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Milestones 2 to 6 are done: the server-checked craft request, tabs loaded from files and synced from the server, the console screen that shows them, a settings menu with an on/off switch, and controller support. Controller support was tested in the dev client with a real Xbox controller; other controllers and remapped buttons are untested. Milestone 7 is partly done: the install guide and release checklist are written, and the built jar was run outside the dev environment, but the playtest with two players and a real launcher is still to do. EMI below is planned, not built. Cobblemon 1.8.4 loads in dev runs and game tests, and `EveryRecipeGameTest` checks that every loaded recipe with a fixed result can be crafted.
+Milestones 2 to 6 are done: the server-checked craft request, tabs loaded from files and synced from the server, the console screen that shows them, a settings menu with an on/off switch, and controller support. Controller support was tested in the dev client with a real Xbox controller; other controllers and remapped buttons are untested. Milestone 7 is partly done: the install guide and release checklist are written, v0.1.0 is released on GitHub and the owner tested it in Prism, but no playtest with two players has been reported. EMI below is planned, not built. Cobblemon 1.8.4 loads in dev runs and game tests, and `EveryRecipeGameTest` checks that every loaded recipe with a fixed result can be crafted.
 
 ## Commands
 
@@ -20,9 +20,18 @@ On Windows use `.\gradlew.bat` in PowerShell, or `./gradlew` in Git Bash.
 
 `runClient` and `runServer` share the `run/` folder, and so the same `config/consolecrafting/tabs/` files. To tell a player's tabs from the server's, give one of them its own folder with a Loom run config that sets `runDir`.
 
-To release, follow `docs/release-checklist.md`. `clean` deletes all of `build/`, including any notes or logs saved there.
+`clean` deletes all of `build/`, including any notes or logs saved there.
 
 No linter is configured.
+
+## Releases
+
+To release, follow `docs/release-checklist.md`. `.github/workflows/build.yml` builds and tests pull requests and main. For a pushed tag `v<version>` it also makes a draft GitHub release with the mod jar, which the owner tries and then publishes by hand. Behaviors to keep:
+
+- It stops if the tag differs from `version` in `gradle.properties`, the commit is not in main, there is not exactly one mod jar, or a release or draft for the tag exists.
+- Never replace a published jar or attach a second one. packwiz stores the jar's hash, and takes the last `.jar` of the newest published release, pre-releases included.
+- Only the `release` job can write to the repository, so it must not check out or run project code. Tag builds use no cache.
+- Pin actions to full commit hashes, and pass tag names to scripts through `env`.
 
 ## Code layout and build
 
@@ -137,6 +146,6 @@ Each tab is one JSON file in `config/consolecrafting/tabs/`; adding a tab must n
 4. Screen with variants and missing-ingredient display (done)
 5. Settings menu with the on/off switch (done)
 6. Controller navigation (done)
-7. Package for friends: install guide (`docs/installing.md`) and release checklist (`docs/release-checklist.md`) (done); playtest by following the checklist (to do)
+7. Package for friends: install guide (`docs/installing.md`) and release checklist (`docs/release-checklist.md`) (done); v0.1.0 released and tried in Prism (done); playtest with two players by following the checklist (to do)
 
 Stretch goals, in order: search, an in-game tab editor that saves to the same config files, EMI integration.
