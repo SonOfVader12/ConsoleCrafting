@@ -16,6 +16,8 @@ A Fabric mod for Minecraft Java 1.21.1 that replaces the crafting table screen w
 
 ## Installing
 
+Download the mod from the [releases page](https://github.com/SonOfVader12/ConsoleCrafting/releases). Take the file ending in `.jar`.
+
 Needs exactly Minecraft 1.21.1, Fabric Loader 0.20.1 or newer, and [Fabric API](https://modrinth.com/mod/fabric-api) 0.116.19+1.21.1 or a newer build for 1.21.1. Install the same version of the mod on the server and in every player's game.
 
 To play with a controller, also install [Controlify](https://modrinth.com/mod/controlify). Only the players who use a controller need it.
@@ -71,7 +73,7 @@ The [built-in tabs](src/main/resources/consolecrafting/default_tabs/) are good e
 
 ## Building
 
-Needs Java 21. Run `./gradlew build` (`.\gradlew.bat build` in PowerShell); the mod is written to `build/libs/`. Before giving it to others, follow the [release checklist](docs/release-checklist.md).
+Needs Java 21. Run `./gradlew build` (`.\gradlew.bat build` in PowerShell); the mod is written to `build/libs/`. GitHub runs the same build and tests on every pull request. Releases are built there too, from a version tag: see the [release checklist](docs/release-checklist.md).
 
 ## License
 
