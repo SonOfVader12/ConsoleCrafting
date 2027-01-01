@@ -39,6 +39,7 @@ A standalone Fabric mod for Minecraft 1.21.1 (the version Cobblemon targets) tha
 - **All supported recipes are visible from the start.** Uncraftable ones are greyed out with the needed ingredients shown, not hidden.
 - **A settings menu can turn the mod off,** restoring the regular crafting screen.
 - **Controller support is core** and builds on Controlify.
+- **The server sends a default tab layout and each player can override it** with their own tab files. Layout is display only and never affects what the server lets a player craft.
 - **EMI is optional.** The mod must work without it.
 
 ## Architecture
@@ -46,7 +47,7 @@ A standalone Fabric mod for Minecraft 1.21.1 (the version Cobblemon targets) tha
 | Part | Side | Job |
 | --- | --- | --- |
 | Crafting screen | Client | Tabs, recipe row, variant scrolling, ingredient preview |
-| Tab listings | Client, from JSON | Decide which recipes sit in which tab and group |
+| Tab listings | Server default sent to client, client can override; both from JSON | Decide which recipes sit in which tab and group |
 | Craft request | Client to server | Send the chosen recipe ID |
 | Craft handler | Server | Check station and ingredients, consume them, give the result and any leftovers |
 
@@ -96,4 +97,4 @@ Stretch goals, in order: search, an in-game tab editor that saves to the same co
 
 ## Open question
 
-On a public server, does each player keep their own tab layout, or does the server provide it? Proposed, not decided: the server provides a default and players can override it.
+How a player's tab files combine with the server's. Proposed, not decided: match by tab `id`, so a player's file replaces the server tab with the same `id`, other server tabs still show, and new `id`s add tabs. If so, never write the built-in default tabs into a player's config folder, because those copies would override every server's layout.
