@@ -16,6 +16,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.MenuAccess;
 import net.minecraft.client.renderer.RenderType;
@@ -46,6 +47,7 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	private static final int HEIGHT = 176;
 	private static final int TABS_ABOVE = 28;
 	private static final int BUTTON_BELOW = 24;
+	private static final int BOTTOM_BUTTON_WIDTH = 110;
 
 	private static final int TAB_SPACING = 27;
 	private static final int TAB_WIDTH = 26;
@@ -82,6 +84,8 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	private TabSelection selection;
 	private List<CraftPlanner.Cell> ingredients = List.of();
 	private Button craftButton;
+	private Button regularGridButton;
+	private Button settingsButton;
 	private int left;
 	private int top;
 
@@ -108,15 +112,45 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		top = (height - TABS_ABOVE - HEIGHT - BUTTON_BELOW) / 2 + TABS_ABOVE;
 		craftButton = addRenderableWidget(Button.builder(Component.empty(), button -> requestCraft())
 				.bounds(left + GRID_X, top + 149, 114, 18).build());
-		addRenderableWidget(Button.builder(Component.translatable("consolecrafting.screen.regular_grid"),
-				button -> CraftingScreenSwap.openVanilla(menu, title)).bounds(left + WIDTH - 110, top + HEIGHT + 4, 110, 20).build());
-		addRenderableWidget(Button.builder(Component.translatable("consolecrafting.screen.settings"),
-				button -> minecraft.setScreen(new SettingsScreen(this))).bounds(left, top + HEIGHT + 4, 110, 20).build());
+		regularGridButton = addRenderableWidget(Button.builder(Component.translatable("consolecrafting.screen.regular_grid"),
+				button -> openRegularGrid()).bounds(left + WIDTH - BOTTOM_BUTTON_WIDTH, top + HEIGHT + 4, BOTTOM_BUTTON_WIDTH, 20).build());
+		settingsButton = addRenderableWidget(Button.builder(Component.translatable("consolecrafting.screen.settings"),
+				button -> openSettings()).bounds(left, top + HEIGHT + 4, BOTTOM_BUTTON_WIDTH, 20).build());
 		refresh();
 		if (selection != null) {
 			// This also runs after a resize or a visit to the settings, when nothing else would label the new button.
 			showSelected();
 		}
+	}
+
+	/** The arrow keys and Tab select recipes here, so no button may take the focus and show itself as selected. */
+	@Override
+	protected void setInitialFocus() {
+	}
+
+	void openRegularGrid() {
+		CraftingScreenSwap.openVanilla(menu, title);
+	}
+
+	void openSettings() {
+		minecraft.setScreen(new SettingsScreen(this));
+	}
+
+	Button craftButton() {
+		return craftButton;
+	}
+
+	Button regularGridButton() {
+		return regularGridButton;
+	}
+
+	Button settingsButton() {
+		return settingsButton;
+	}
+
+	/** The free space between the two buttons at the bottom, for input hints. */
+	ScreenRectangle hintArea() {
+		return new ScreenRectangle(left + BOTTOM_BUTTON_WIDTH, top + HEIGHT, WIDTH - 2 * BOTTOM_BUTTON_WIDTH, BUTTON_BELOW);
 	}
 
 	/** @return false once the table was closed by the server, or the player died or was replaced */
@@ -219,7 +253,7 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		}
 	}
 
-	private void requestCraftWithSound() {
+	void requestCraftWithSound() {
 		if (isCraftable(selection.variant())) {
 			minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
 			requestCraft();
@@ -300,17 +334,17 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		return true;
 	}
 
-	private void moveTab(int by) {
+	void moveTab(int by) {
 		selection.moveTab(by);
 		selectionChanged();
 	}
 
-	private void moveSlot(int by) {
+	void moveSlot(int by) {
 		selection.moveSlot(by);
 		selectionChanged();
 	}
 
-	private void moveVariant(int by) {
+	void moveVariant(int by) {
 		selection.moveVariant(by);
 		selectionChanged();
 	}

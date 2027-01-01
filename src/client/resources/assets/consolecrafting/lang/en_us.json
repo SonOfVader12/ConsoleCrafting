@@ -9,6 +9,8 @@
   "consolecrafting.screen.kept.reason": "damaged, named, enchanted or holds something",
   "consolecrafting.screen.regular_grid": "Regular grid",
   "consolecrafting.screen.settings": "Settings...",
+  "consolecrafting.screen.hint.change_tab": "Tab",
+  "consolecrafting.screen.hint.close": "Close",
   "consolecrafting.refused.player_cannot_craft": "You can't craft right now",
   "consolecrafting.refused.no_crafting_table": "The crafting table is gone or too far away",
   "consolecrafting.refused.unknown_recipe": "The server doesn't have this recipe",

@@ -12,23 +12,27 @@ A Fabric mod for Minecraft Java 1.21.1 that replaces the crafting table screen w
 - Items that are damaged, named, enchanted or hold something are never used up, including backpacks and other items with data from other mods. Use the regular grid if you do want to craft with one. The exception is a mod that stores an item's contents only on the server: this mod cannot see those.
 - A "Regular grid" button opens the normal crafting grid, for recipes without a fixed result such as fireworks and repairs.
 - A settings menu can switch the console screen off, which brings back the regular crafting table screen.
-
-Planned: controller support.
+- Controller support through [Controlify](https://modrinth.com/mod/controlify), with button hints on the screen. Controlify is optional.
 
 ## Installing
 
 Needs Minecraft 1.21.1, Fabric Loader 0.20.1 or newer, and [Fabric API](https://modrinth.com/mod/fabric-api). Install the mod on both the server and every player's game.
 
+To play with a controller, also install [Controlify](https://modrinth.com/mod/controlify) and [YetAnotherConfigLib](https://modrinth.com/mod/yacl), which it requires. Only the players who use a controller need them.
+
 ## Controls
 
-| Action | Keyboard | Mouse |
-| --- | --- | --- |
-| Change recipe | Left/Right or A/D | Click it, or scroll |
-| Change variant | Up/Down or W/S | Scroll over it, or click the one above or below |
-| Change tab | Tab, Shift+Tab, or Page Up/Down | Click it, or scroll over the tabs |
-| Craft | Enter or Space | Click the selected recipe, or Craft |
-| Close | E or Esc | |
-| Settings | | Click Settings |
+| Action | Keyboard | Mouse | Controller (Xbox names) |
+| --- | --- | --- | --- |
+| Change recipe | Left/Right or A/D | Click it, or scroll | D-pad or left stick, left/right |
+| Change variant | Up/Down or W/S | Scroll over it, or click the one above or below | D-pad or left stick, up/down |
+| Change tab | Tab, Shift+Tab, or Page Up/Down | Click it, or scroll over the tabs | LB/RB |
+| Craft | Enter or Space | Click the selected recipe, or Craft | A, hold to repeat |
+| Close | E or Esc | | B |
+| Regular grid | | Click Regular grid | Y |
+| Settings | | Click Settings | X |
+
+These are Controlify's default buttons. If you change them in Controlify, this screen and its hints follow. The View button (Back) switches on Controlify's virtual mouse, for example to read item tooltips.
 
 ## Settings
 

@@ -13,7 +13,8 @@
   "entrypoints": {
     "main": ["io.github.sonofvader12.consolecrafting.ConsoleCrafting"],
     "client": ["io.github.sonofvader12.consolecrafting.client.ConsoleCraftingClient"],
-    "modmenu": ["io.github.sonofvader12.consolecrafting.client.ModMenuIntegration"]
+    "modmenu": ["io.github.sonofvader12.consolecrafting.client.ModMenuIntegration"],
+    "controlify": ["io.github.sonofvader12.consolecrafting.client.ControlifyIntegration"]
   },
   "mixins": [
     {
@@ -28,6 +29,7 @@
     "fabric-api": "*"
   },
   "suggests": {
+    "controlify": "*",
     "modmenu": "*"
   }
 }

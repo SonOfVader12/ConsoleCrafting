@@ -1,4 +1,5 @@
 import java.time.Duration
+import javax.inject.Inject
 
 plugins {
 	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
@@ -61,6 +62,27 @@ loom {
 
 configurations {
 	cobblemonIcu
+	controlifyJars {
+		transitive = false
+	}
+}
+
+// Like Cobblemon, Controlify and YACL bundle libraries that Loom drops, such as the one that reads controllers.
+interface Archives {
+	@Inject
+	ArchiveOperations getOperations()
+}
+// The configuration cache does not allow the script's own zipTree here.
+def archives = objects.newInstance(Archives).operations
+def controlifyLibraries = tasks.register('extractControlifyLibraries', Sync) {
+	from(configurations.controlifyJars.elements.map { jars -> jars.collect { archives.zipTree(it) } }) {
+		include 'META-INF/jars/*.jar'
+		// Already present: one comes with Fabric Loader, the other is an older copy of the YACL below.
+		exclude '**/mixinextras-*', '**/yet-another-config-lib-*'
+		eachFile { path = name }
+		includeEmptyDirs = false
+	}
+	into layout.buildDirectory.dir('controlify-libraries')
 }
 
 dependencies {
@@ -81,11 +103,21 @@ dependencies {
 	localRuntime files(configurations.cobblemonIcu)
 	localRuntime "org.mongodb:mongodb-driver-sync:${project.cobblemon_mongodb_version}"
 
-	// Optional at runtime, so compiled against but never bundled. Dev runs include it unless told otherwise.
+	// Optional at runtime, so compiled against but never bundled. Dev runs include them unless told otherwise.
 	modClientCompileOnly "maven.modrinth:modmenu:${project.modmenu_version}"
 	if (!providers.gradleProperty('withoutModMenu').present) {
 		modClientRuntimeOnly "maven.modrinth:modmenu:${project.modmenu_version}"
 		modClientRuntimeOnly "maven.modrinth:placeholder-api:${project.placeholder_api_version}"
+	}
+	modClientCompileOnly "maven.modrinth:controlify:${project.controlify_version}"
+	if (!providers.gradleProperty('withoutControlify').present) {
+		modClientRuntimeOnly "maven.modrinth:controlify:${project.controlify_version}"
+		modClientRuntimeOnly "maven.modrinth:yacl:${project.yacl_version}"
+		controlifyJars "maven.modrinth:controlify:${project.controlify_version}"
+		controlifyJars "maven.modrinth:yacl:${project.yacl_version}"
+		clientRuntimeOnly fileTree(controlifyLibraries.map { it.destinationDir }) {
+			builtBy controlifyLibraries
+		}
 	}
 
 	testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"

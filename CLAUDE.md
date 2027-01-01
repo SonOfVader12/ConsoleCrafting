@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Milestones 2 to 5 are done: the server-checked craft request, tabs loaded from files and synced from the server, the console screen that shows them, and a settings menu with an on/off switch. Controller support and EMI below are planned, not built. Cobblemon 1.8.4 loads in dev runs and game tests, and `EveryRecipeGameTest` checks that every loaded recipe with a fixed result can be crafted.
+Milestones 2 to 6 are done: the server-checked craft request, tabs loaded from files and synced from the server, the console screen that shows them, a settings menu with an on/off switch, and controller support. Controller support was tested in the dev client with a real Xbox controller; other controllers and remapped buttons are untested. EMI below is planned, not built. Cobblemon 1.8.4 loads in dev runs and game tests, and `EveryRecipeGameTest` checks that every loaded recipe with a fixed result can be crafted.
 
 ## Commands
 
@@ -14,7 +14,7 @@ On Windows use `.\gradlew.bat` in PowerShell, or `./gradlew` in Git Bash.
 - Unit tests only: `./gradlew test`
 - Server game tests only: `./gradlew runGametest` (real server, headless, no EULA needed)
 - Single test: `./gradlew test --tests '*MinecraftBootstrapTest.itemsAndStacksWorkInTests'`
-- Dev client: `./gradlew runClient` (add `-PwithoutModMenu` to run without Mod Menu)
+- Dev client: `./gradlew runClient` (add `-PwithoutModMenu` or `-PwithoutControlify` to run without that mod)
 - Dev server: `./gradlew runServer` (stops until the user accepts the Minecraft EULA in `run/eula.txt`)
 - Deploy to the user's Prism test instance: `.\scripts\deploy.ps1` (see `docs/deploy.md`; both are gitignored, so they exist only on the user's machine)
 
@@ -28,6 +28,7 @@ No linter is configured.
 - Loom is pinned to 1.17.x in `gradle.properties` because 1.18 and newer need Java 25 to run. The project uses Java 21.
 - Cobblemon is a local runtime mod only: never compile against it or bundle it. Loom drops the libraries inside its jar, so `build.gradle` lists them by hand, and the Kotlin plugin is there only so Loom remaps Cobblemon correctly. When updating Cobblemon, update those versions in `gradle.properties` to match the new jar's `META-INF/jars`. If a run hangs at startup, look for an "Uncaught exception in thread Cobblemon Showdown" error in the log.
 - Mod Menu is optional: compiled against by the client code only, present in dev runs, never bundled. Only `ModMenuIntegration` may reference its classes, and only the `modmenu` entrypoint loads it. Text Placeholder API is there only because Mod Menu requires it.
+- Controlify is optional in the same way. Only `ControlifyIntegration` and `ConsoleCraftingController` may reference its classes, and only the `controlify` entrypoint loads them. YACL is there only because Controlify requires it. Loom drops the libraries inside both jars, so the `extractControlifyLibraries` task takes them out of those jars for dev runs. Controlify is LGPL: compile against it, but never copy its code.
 
 ## What this is
 
@@ -78,6 +79,14 @@ The screen is in `src/client`: `CraftingScreenSwap` replaces the vanilla craftin
 - When something else closes the screen, such as a nether portal, `CraftingScreenSwap` must tell the server. Vanilla does that only for its own container screens.
 - The "Regular grid" button must stay: special recipes (fireworks, dyed armor, map copying, repairs) can only be crafted there.
 
+Controller input is in `ConsoleCraftingController`, a Controlify `ScreenProcessor` that `ControlifyIntegration` registers for the console screen. It calls the same package-private actions as the keyboard. Behaviors to keep:
+
+- Use Controlify's own GUI bindings, never fixed buttons, so that remapped buttons and their icons stay correct.
+- The screen overrides `setInitialFocus` to do nothing. Otherwise Controlify or the keyboard would give a button the focus, which competes with the selected recipe.
+- Buttons act on the press, not on the release like most Controlify screens, so that a button held since before the screen opened does nothing. Holding A repeats about seven times a second.
+- The virtual mouse is off here unless the player turns it on, and then Controlify handles everything except changing tabs.
+- Hints for actions without a button of their own go between the two bottom buttons, the only free space at 320x240.
+
 The settings are in `src/main/.../settings/`: `Settings` reads and writes `config/consolecrafting/settings.json`. It sits in common code only so that it can be unit tested; only the client may use it, through `ConsoleCraftingClient.settings()`. `SettingsScreen` opens from a button on the console screen, a key that is unbound by default (`SettingsKey`), and Mod Menu. Behaviors to keep:
 
 - When off, `CraftingScreenSwap` leaves the vanilla screen alone, with nothing added to it.
@@ -120,7 +129,7 @@ Each tab is one JSON file in `config/consolecrafting/tabs/`; adding a tab must n
 3. Tabs from config files, plus automatic mod tabs (done)
 4. Screen with variants and missing-ingredient display (done)
 5. Settings menu with the on/off switch (done)
-6. Controller navigation
+6. Controller navigation (done)
 7. Playtest, then package the modpack
 
 Stretch goals, in order: search, an in-game tab editor that saves to the same config files, EMI integration.
