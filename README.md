@@ -1,2 +1,59 @@
-# ConsoleCrafting
-A fabric minecraft mod base on legacy4j crafting meny 
+# Console Crafting
+
+A Fabric mod for Minecraft Java 1.21.1 that replaces the crafting table screen with one inspired by Minecraft's console editions. Pick what you want to make from tabs instead of memorizing grid patterns, in the regular Java look.
+
+## Features
+
+- Every recipe with a fixed result is visible from the start, sorted into tabs. What you can't make is greyed out, with the missing ingredients in red.
+- Variants such as wood types and colors share one slot that you scroll through.
+- Built-in tabs for vanilla and [Cobblemon](https://modrinth.com/mod/cobblemon) items. Cobblemon is optional.
+- Recipes from other mods get a tab named after their mod automatically.
+- The server checks and performs every craft.
+- A "Regular grid" button opens the normal crafting grid, for recipes without a fixed result such as fireworks and repairs.
+
+Planned: a settings menu with an off switch, and controller support.
+
+## Installing
+
+Needs Minecraft 1.21.1, Fabric Loader 0.20.1 or newer, and [Fabric API](https://modrinth.com/mod/fabric-api). Install the mod on both the server and every player's game.
+
+## Controls
+
+| Action | Keyboard | Mouse |
+| --- | --- | --- |
+| Change recipe | Left/Right or A/D | Click it, or scroll |
+| Change variant | Up/Down or W/S | Scroll over it, or click the one above or below |
+| Change tab | Tab, Shift+Tab, or Page Up/Down | Click it, or scroll over the tabs |
+| Craft | Enter or Space | Click the selected recipe, or Craft |
+| Close | E or Esc | |
+
+## Custom tabs
+
+Each tab is a JSON file in `config/consolecrafting/tabs/`:
+
+```json
+{
+  "id": "poke_balls",
+  "name": "Poké Balls",
+  "icon": "cobblemon:poke_ball",
+  "order": 10,
+  "groups": [
+    ["cobblemon:poke_ball", "cobblemon:great_ball", "cobblemon:ultra_ball"]
+  ]
+}
+```
+
+- All five fields are required. Each group is one slot, and lists the crafted items to scroll through.
+- The server's tabs are sent to every player. A player's own file replaces the server tab with the same `id`, and a new `id` adds a tab.
+- An empty `groups` list hides a tab. Its recipes move to the automatic tab of their mod.
+- Run `/reload` on the server to apply changes. Files with mistakes are skipped, and the log says why.
+
+The [built-in tabs](src/main/resources/consolecrafting/default_tabs/) are good examples to copy from.
+
+## Building
+
+Needs Java 21. Run `./gradlew build` (`.\gradlew.bat build` in PowerShell); the mod is written to `build/libs/`.
+
+## License
+
+[Apache License 2.0](LICENSE). Not an official Minecraft product, and not approved by or associated with Mojang or Microsoft.
