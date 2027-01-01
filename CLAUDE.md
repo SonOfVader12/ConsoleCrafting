@@ -77,6 +77,8 @@ Each tab is one JSON file in `config/consolecrafting/tabs/`; adding a tab must n
 }
 ```
 
+- Player and server tabs combine by `id`: a player's file replaces the server tab with the same `id`, other server tabs still show, and new `id`s add tabs.
+- Never write the built-in default tabs into a player's config folder. Those copies would count as overrides and hide every server's layout.
 - Each group is one slot whose variants the player scrolls through.
 - Entries name the crafted **item**, not a recipe ID; every recipe for that item appears.
 - Recipes no file lists go to an automatic tab named after their mod, so nothing becomes uncraftable.
@@ -94,7 +96,3 @@ Each tab is one JSON file in `config/consolecrafting/tabs/`; adding a tab must n
 7. Playtest, then package the modpack
 
 Stretch goals, in order: search, an in-game tab editor that saves to the same config files, EMI integration.
-
-## Open question
-
-How a player's tab files combine with the server's. Proposed, not decided: match by tab `id`, so a player's file replaces the server tab with the same `id`, other server tabs still show, and new `id`s add tabs. If so, never write the built-in default tabs into a player's config folder, because those copies would override every server's layout.
