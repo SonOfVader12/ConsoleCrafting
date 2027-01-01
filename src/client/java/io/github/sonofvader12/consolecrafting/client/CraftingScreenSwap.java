@@ -21,11 +21,25 @@ public final class CraftingScreenSwap {
 		if (keepVanilla || opening == null || opening.getClass() != CraftingScreen.class) {
 			return opening;
 		}
+		if (!ConsoleCraftingClient.settings().enabled()) {
+			return opening;
+		}
 		// Without the mod on the server, or without tabs, only the vanilla screen can craft.
 		if (!ClientPlayNetworking.canSend(CraftRequestPayload.TYPE) || ClientTabs.current().tabs().isEmpty()) {
 			return opening;
 		}
 		return new ConsoleCraftingScreen(((CraftingScreen) opening).getMenu(), opening.getTitle());
+	}
+
+	/** Back from the settings, where the player may have switched the console screen off. */
+	static void returnTo(ConsoleCraftingScreen screen) {
+		if (!screen.isStillOpen()) {
+			screen.onClose();
+		} else if (ConsoleCraftingClient.settings().enabled()) {
+			Minecraft.getInstance().setScreen(screen);
+		} else {
+			openVanilla(screen.getMenu(), screen.getTitle());
+		}
 	}
 
 	/** Shows the vanilla grid for the table that is already open, for recipes the console screen cannot offer. */

@@ -10,8 +10,9 @@ A Fabric mod for Minecraft Java 1.21.1 that replaces the crafting table screen w
 - Recipes from other mods get a tab named after their mod automatically.
 - The server checks and performs every craft.
 - A "Regular grid" button opens the normal crafting grid, for recipes without a fixed result such as fireworks and repairs.
+- A settings menu can switch the console screen off, which brings back the regular crafting table screen.
 
-Planned: a settings menu with an off switch, and controller support.
+Planned: controller support.
 
 ## Installing
 
@@ -26,6 +27,17 @@ Needs Minecraft 1.21.1, Fabric Loader 0.20.1 or newer, and [Fabric API](https://
 | Change tab | Tab, Shift+Tab, or Page Up/Down | Click it, or scroll over the tabs |
 | Craft | Enter or Space | Click the selected recipe, or Craft |
 | Close | E or Esc | |
+| Settings | | Click Settings |
+
+## Settings
+
+"Console crafting screen" switches between this mod's screen and the regular crafting table screen. It applies right away and only affects you. There are three ways to open the settings:
+
+- The Settings button on the console crafting screen.
+- A key you choose under Console Crafting in Options > Controls > Key Binds. It has none by default.
+- [Mod Menu](https://modrinth.com/mod/modmenu), if you have it. It is optional.
+
+With the console screen off, its Settings button is gone too, so use the key or Mod Menu to switch it back on. Without either, set `enabled` to `true` in `config/consolecrafting/settings.json` and restart the game.
 
 ## Custom tabs
 

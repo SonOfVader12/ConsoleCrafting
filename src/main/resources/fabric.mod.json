@@ -12,7 +12,8 @@
   "environment": "*",
   "entrypoints": {
     "main": ["io.github.sonofvader12.consolecrafting.ConsoleCrafting"],
-    "client": ["io.github.sonofvader12.consolecrafting.client.ConsoleCraftingClient"]
+    "client": ["io.github.sonofvader12.consolecrafting.client.ConsoleCraftingClient"],
+    "modmenu": ["io.github.sonofvader12.consolecrafting.client.ModMenuIntegration"]
   },
   "mixins": [
     {
@@ -25,5 +26,8 @@
     "minecraft": "~1.21.1",
     "java": ">=21",
     "fabric-api": "*"
+  },
+  "suggests": {
+    "modmenu": "*"
   }
 }

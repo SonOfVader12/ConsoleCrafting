@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Milestones 2 to 4 are done: the server-checked craft request, tabs loaded from files and synced from the server, and the console screen that shows them. Settings, controller support and EMI below are planned, not built, so there is no off switch yet. Cobblemon 1.8.4 loads in dev runs and game tests, and `EveryRecipeGameTest` checks that every loaded recipe with a fixed result can be crafted.
+Milestones 2 to 5 are done: the server-checked craft request, tabs loaded from files and synced from the server, the console screen that shows them, and a settings menu with an on/off switch. Controller support and EMI below are planned, not built. Cobblemon 1.8.4 loads in dev runs and game tests, and `EveryRecipeGameTest` checks that every loaded recipe with a fixed result can be crafted.
 
 ## Commands
 
@@ -14,7 +14,7 @@ On Windows use `.\gradlew.bat` in PowerShell, or `./gradlew` in Git Bash.
 - Unit tests only: `./gradlew test`
 - Server game tests only: `./gradlew runGametest` (real server, headless, no EULA needed)
 - Single test: `./gradlew test --tests '*MinecraftBootstrapTest.itemsAndStacksWorkInTests'`
-- Dev client: `./gradlew runClient`
+- Dev client: `./gradlew runClient` (add `-PwithoutModMenu` to run without Mod Menu)
 - Dev server: `./gradlew runServer` (stops until the user accepts the Minecraft EULA in `run/eula.txt`)
 - Deploy to the user's Prism test instance: `.\scripts\deploy.ps1` (see `docs/deploy.md`; both are gitignored, so they exist only on the user's machine)
 
@@ -27,6 +27,7 @@ No linter is configured.
 - Unit tests run through `fabric-loader-junit`. Tests that touch items or registries must call `SharedConstants.tryDetectVersion()` and `Bootstrap.bootStrap()` first, as in `MinecraftBootstrapTest`.
 - Loom is pinned to 1.17.x in `gradle.properties` because 1.18 and newer need Java 25 to run. The project uses Java 21.
 - Cobblemon is a local runtime mod only: never compile against it or bundle it. Loom drops the libraries inside its jar, so `build.gradle` lists them by hand, and the Kotlin plugin is there only so Loom remaps Cobblemon correctly. When updating Cobblemon, update those versions in `gradle.properties` to match the new jar's `META-INF/jars`. If a run hangs at startup, look for an "Uncaught exception in thread Cobblemon Showdown" error in the log.
+- Mod Menu is optional: compiled against by the client code only, present in dev runs, never bundled. Only `ModMenuIntegration` may reference its classes, and only the `modmenu` entrypoint loads it. Text Placeholder API is there only because Mod Menu requires it.
 
 ## What this is
 
@@ -68,6 +69,12 @@ The screen is in `src/client`: `CraftingScreenSwap` replaces the vanilla craftin
 - It must fit 320x240, Minecraft's smallest scaled window.
 - The "Regular grid" button must stay: special recipes (fireworks, dyed armor, map copying, repairs) can only be crafted there.
 
+The settings are in `src/main/.../settings/`: `Settings` reads and writes `config/consolecrafting/settings.json`. It sits in common code only so that it can be unit tested; only the client may use it, through `ConsoleCraftingClient.settings()`. `SettingsScreen` opens from a button on the console screen, a key that is unbound by default (`SettingsKey`), and Mod Menu. Behaviors to keep:
+
+- When off, `CraftingScreenSwap` leaves the vanilla screen alone, with nothing added to it.
+- A settings file that cannot be read gives the defaults and a log warning, and is not overwritten until the player changes a setting.
+- Opening the settings over a crafting table keeps the table open on the server. `CraftingScreenSwap.returnTo` checks that it is still open before showing it again, as the console screen or as the vanilla grid.
+
 Known gaps: rejection reasons only reach the server debug log, there is no request rate limit, and modded containers that store contents in their own component are not recognized as filled.
 
 ## Tab configuration
@@ -103,7 +110,7 @@ Each tab is one JSON file in `config/consolecrafting/tabs/`; adding a tab must n
 2. One recipe crafted through a server-checked request (done)
 3. Tabs from config files, plus automatic mod tabs (done)
 4. Screen with variants and missing-ingredient display (done)
-5. Settings menu with the on/off switch
+5. Settings menu with the on/off switch (done)
 6. Controller navigation
 7. Playtest, then package the modpack
 

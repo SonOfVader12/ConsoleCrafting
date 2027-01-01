@@ -98,7 +98,18 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 				.bounds(left + GRID_X, top + 149, 114, 18).build());
 		addRenderableWidget(Button.builder(Component.translatable("consolecrafting.screen.regular_grid"),
 				button -> CraftingScreenSwap.openVanilla(menu, title)).bounds(left + WIDTH - 110, top + HEIGHT + 4, 110, 20).build());
+		addRenderableWidget(Button.builder(Component.translatable("consolecrafting.screen.settings"),
+				button -> minecraft.setScreen(new SettingsScreen(this))).bounds(left, top + HEIGHT + 4, 110, 20).build());
 		refresh();
+		if (selection != null) {
+			// This also runs after a resize or a visit to the settings, when nothing else would label the new button.
+			showSelected();
+		}
+	}
+
+	/** @return false once the table was closed by the server, or the player died or was replaced */
+	boolean isStillOpen() {
+		return minecraft.player.isAlive() && !minecraft.player.isRemoved() && minecraft.player.containerMenu == menu;
 	}
 
 	@Override

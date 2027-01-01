@@ -30,6 +30,7 @@ replay_pid*
 .gradle/
 build/
 run/
+logs/
 
 # IDEs
 .idea/
