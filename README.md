@@ -6,7 +6,7 @@ A Fabric mod for Minecraft Java 1.21.1 that replaces the crafting table screen w
 
 - Every recipe with a fixed result is visible from the start, sorted into tabs. What you can't make is greyed out, with the missing ingredients in red.
 - Variants such as wood types and colors share one slot that you scroll through.
-- Search finds recipes by name in every tab at once. Type the words in any order; capitals and accents don't matter.
+- Search finds recipes by name in every tab at once. Type the words in any order; capitals and accents don't matter. The tab each result belongs to is raised, so you learn where things are.
 - Built-in tabs for vanilla and [Cobblemon](https://modrinth.com/mod/cobblemon) items. Cobblemon is optional.
 - Recipes from other mods get a tab named after their mod automatically.
 - The server checks and performs every craft, and tells you why if it refuses one.
@@ -41,6 +41,8 @@ The [install guide](docs/installing.md) has the steps, the tested versions and h
 | Settings | | Click Settings | X |
 
 While you type, every letter and Space goes into the search box. Changing the tab also leaves the search.
+
+Clearing the search from the results takes you to the selected recipe in its own tab. Clearing it while you type takes you back to where you were.
 
 These are Controlify's default buttons. If you change them in Controlify, this screen and its hints follow. The View button (Back) switches on Controlify's virtual mouse, for example to read item tooltips.
 

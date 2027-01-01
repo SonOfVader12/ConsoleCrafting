@@ -102,7 +102,9 @@ Search is part of the same screen. `tabs/RecipeSearch` prepares the names and fi
 - A key or button held while its meaning changes does nothing more until it is released (`HeldKeys.spend`): the Enter that leaves the box must not craft, and the Esc that clears the search must not close the screen. The same happens when the selected recipe disappears under a held Enter.
 - `onClose()` leaves the search first and the table second, because Esc and Controlify's virtual mouse both end there. `close()` always leaves the table.
 - Without matches nothing is selected, so `TabSelection.variant()` can be empty.
-- Changing the tab leaves the search, and next and previous count from the tab before it.
+- The tab that the selected result lives in looks selected and is scrolled into view (`TabSelection.litTab`), so that search teaches the layout. A recipe in several places belongs to the first one in tab order, the same one `RecipeSearch` takes. Without matches no tab is lit.
+- Clearing the search while browsing the results goes to the selected one in its own tab (`goToResult`). Clearing it while typing, or without matches, returns to the tab, recipe and scrolling from before the search (`leaveSearch`). That place must survive any number of searches and lit tabs, so `tab()` keeps meaning the tab from before the search.
+- Changing the tab leaves the search. Next and previous count from the lit tab, or from the tab before the search if none is lit.
 - The search box must stay the same object when the widgets are rebuilt, because Controlify's keyboard holds on to it.
 - Names are prepared once per set of tabs and language, not for every letter.
 

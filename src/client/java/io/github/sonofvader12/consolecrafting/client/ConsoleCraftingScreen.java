@@ -38,7 +38,7 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * Tabs on top, a row of recipes whose variants scroll up and down, and below that the ingredients and inventory.
- * Search results from every tab can take the place of the row.
+ * Search results from every tab can take the place of the row, and then the tab of the selected one is raised.
  * Only asks the server to craft; what it shows as craftable is a prediction.
  */
 public class ConsoleCraftingScreen extends Screen implements MenuAccess<CraftingMenu> {
@@ -431,9 +431,18 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		}
 	}
 
-	/** Back to the tab and recipe from before the search. */
+	/** Browsing the results ends where the selected one lives. Typing ends where the player was before the search. */
 	private void endSearch() {
-		if (isTyping() || selection.isSearching()) {
+		if (!isTyping()) {
+			selection.goToResult();
+		}
+		clearSearchBox();
+		selectionChanged();
+	}
+
+	/** Leaves the search too, unless the selection already has. */
+	private void clearSearchBox() {
+		if (isTyping() || !searchBox.getValue().isEmpty()) {
 			heldKeys.spend();
 			setFocused(null);
 			searchBox.setValue("");
@@ -540,7 +549,11 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		} else if (button == InputConstants.MOUSE_BUTTON_LEFT) {
 			startTyping();
 		} else if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
-			searchBox.setValue("");
+			if (isTyping()) {
+				searchBox.setValue("");
+			} else if (selection.isSearching()) {
+				endSearch();
+			}
 			return true;
 		}
 		if (super.mouseClicked(mouseX, mouseY, button)) {
@@ -551,8 +564,8 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		}
 		int tab = tabAt(mouseX, mouseY);
 		if (tab >= 0) {
-			endSearch();
 			selection.selectTab(tab);
+			clearSearchBox();
 			selectionChanged();
 			return true;
 		}
@@ -589,8 +602,8 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	}
 
 	void moveTab(int by) {
-		endSearch();
 		selection.moveTab(by);
+		clearSearchBox();
 		selectionChanged();
 	}
 
@@ -634,7 +647,6 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	public void onClose() {
 		if (isTyping() || selection.isSearching()) {
 			endSearch();
-			triggerImmediateNarration(true);
 		} else {
 			close();
 		}
@@ -670,14 +682,14 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		renderTransparentBackground(graphics);
 		for (int tab = selection.firstTab(); tab < lastVisibleTab(); tab++) {
-			if (selection.isSearching() || tab != selection.tabIndex()) {
+			if (tab != selection.litTab()) {
 				drawTab(graphics, tab);
 			}
 		}
 		drawPanel(graphics);
-		if (!selection.isSearching()) {
+		if (selection.litTab() != TabSelection.NO_TAB) {
 			// After the panel, so the selected tab covers its edge.
-			drawTab(graphics, selection.tabIndex());
+			drawTab(graphics, selection.litTab());
 		}
 	}
 
@@ -732,7 +744,7 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		int x = left + TABS_X + column * TAB_SPACING;
 		int y = top - TABS_ABOVE;
 		// Sprite 1 would only fit a tab at the panel's left edge.
-		String state = !selection.isSearching() && tab == selection.tabIndex() ? "selected_2" : "unselected_2";
+		String state = tab == selection.litTab() ? "selected_2" : "unselected_2";
 		graphics.blitSprite(ResourceLocation.withDefaultNamespace(TAB_SPRITE + state), x, y, TAB_WIDTH, TAB_HEIGHT);
 		graphics.renderItem(selection.tabs().get(tab).icon(), x + 5, y + 9);
 	}
@@ -767,7 +779,11 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	}
 
 	private Component rowName() {
-		return selection.isSearching() ? Component.translatable("consolecrafting.screen.search.results") : Component.literal(selection.tab().name());
+		if (selection.litTab() == TabSelection.NO_TAB) {
+			return Component.translatable("consolecrafting.screen.search.results");
+		}
+		String tab = selection.tabs().get(selection.litTab()).name();
+		return selection.isSearching() ? Component.translatable("consolecrafting.screen.search.results_in", tab) : Component.literal(tab);
 	}
 
 	private void drawTabArrow(GuiGraphics graphics, String arrow, ScreenRectangle hintArea) {
