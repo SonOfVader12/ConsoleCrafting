@@ -1,0 +1,30 @@
+{
+  "id": "machines",
+  "name": "Machines and Decoration",
+  "icon": "cobblemon:healing_machine",
+  "order": 150,
+  "groups": [
+    ["cobblemon:healing_machine"],
+    ["cobblemon:pc"],
+    ["cobblemon:pasture"],
+    ["cobblemon:pokedex_red", "cobblemon:pokedex_yellow", "cobblemon:pokedex_green", "cobblemon:pokedex_blue", "cobblemon:pokedex_pink", "cobblemon:pokedex_black", "cobblemon:pokedex_white"],
+    ["cobblemon:tm_machine", "cobblemon:blank_tm"],
+    ["cobblemon:fossil_analyzer", "cobblemon:restoration_tank", "cobblemon:monitor"],
+    ["cobblemon:display_case", "cobblemon:disc_shelf"],
+    ["cobblemon:gilded_chest", "cobblemon:yellow_gilded_chest", "cobblemon:green_gilded_chest", "cobblemon:blue_gilded_chest", "cobblemon:pink_gilded_chest", "cobblemon:black_gilded_chest", "cobblemon:white_gilded_chest"],
+    ["cobblemon:relic_coin", "cobblemon:relic_coin_pouch", "cobblemon:relic_coin_sack"],
+    ["cobblemon:white_plaque", "cobblemon:light_gray_plaque", "cobblemon:gray_plaque", "cobblemon:black_plaque", "cobblemon:brown_plaque", "cobblemon:red_plaque", "cobblemon:orange_plaque", "cobblemon:yellow_plaque", "cobblemon:lime_plaque", "cobblemon:green_plaque", "cobblemon:cyan_plaque", "cobblemon:light_blue_plaque", "cobblemon:blue_plaque", "cobblemon:purple_plaque", "cobblemon:magenta_plaque", "cobblemon:pink_plaque"],
+    ["cobblemon:tatami_block", "cobblemon:tatami_mat"],
+    ["cobblemon:tumblestone", "cobblemon:sky_tumblestone", "cobblemon:black_tumblestone"],
+    ["cobblemon:tumblestone_block", "cobblemon:sky_tumblestone_block", "cobblemon:black_tumblestone_block"],
+    ["cobblemon:tumblestone_bricks", "cobblemon:chiseled_tumblestone_bricks", "cobblemon:tumblestone_brick_slab", "cobblemon:tumblestone_brick_stairs", "cobblemon:tumblestone_brick_wall"],
+    ["cobblemon:sky_tumblestone_bricks", "cobblemon:chiseled_sky_tumblestone_bricks", "cobblemon:sky_tumblestone_brick_slab", "cobblemon:sky_tumblestone_brick_stairs", "cobblemon:sky_tumblestone_brick_wall"],
+    ["cobblemon:black_tumblestone_bricks", "cobblemon:chiseled_black_tumblestone_bricks", "cobblemon:black_tumblestone_brick_slab", "cobblemon:black_tumblestone_brick_stairs", "cobblemon:black_tumblestone_brick_wall"],
+    ["cobblemon:polished_tumblestone", "cobblemon:chiseled_polished_tumblestone", "cobblemon:polished_tumblestone_slab", "cobblemon:polished_tumblestone_stairs", "cobblemon:polished_tumblestone_wall", "cobblemon:smooth_tumblestone_slab", "cobblemon:smooth_tumblestone_stairs"],
+    ["cobblemon:polished_sky_tumblestone", "cobblemon:chiseled_polished_sky_tumblestone", "cobblemon:polished_sky_tumblestone_slab", "cobblemon:polished_sky_tumblestone_stairs", "cobblemon:polished_sky_tumblestone_wall", "cobblemon:smooth_sky_tumblestone_slab", "cobblemon:smooth_sky_tumblestone_stairs"],
+    ["cobblemon:polished_black_tumblestone", "cobblemon:chiseled_polished_black_tumblestone", "cobblemon:polished_black_tumblestone_slab", "cobblemon:polished_black_tumblestone_stairs", "cobblemon:polished_black_tumblestone_wall", "cobblemon:smooth_black_tumblestone_slab", "cobblemon:smooth_black_tumblestone_stairs"],
+    ["cobblemon:normal_gem_block", "cobblemon:fire_gem_block", "cobblemon:water_gem_block", "cobblemon:grass_gem_block", "cobblemon:electric_gem_block", "cobblemon:ice_gem_block", "cobblemon:fighting_gem_block", "cobblemon:poison_gem_block", "cobblemon:ground_gem_block", "cobblemon:flying_gem_block", "cobblemon:psychic_gem_block", "cobblemon:bug_gem_block", "cobblemon:rock_gem_block", "cobblemon:ghost_gem_block", "cobblemon:dragon_gem_block", "cobblemon:dark_gem_block", "cobblemon:steel_gem_block", "cobblemon:fairy_gem_block"],
+    ["cobblemon:fire_stone_block", "cobblemon:water_stone_block", "cobblemon:thunder_stone_block", "cobblemon:leaf_stone_block", "cobblemon:ice_stone_block", "cobblemon:sun_stone_block", "cobblemon:moon_stone_block", "cobblemon:shiny_stone_block", "cobblemon:dusk_stone_block", "cobblemon:dawn_stone_block"],
+    ["cobblemon:automaton_armor_trim_smithing_template"]
+  ]
+}

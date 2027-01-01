@@ -1,0 +1,31 @@
+{
+  "id": "redstone",
+  "name": "Redstone and Transport",
+  "icon": "minecraft:redstone_torch",
+  "order": 50,
+  "groups": [
+    ["minecraft:redstone_torch", "minecraft:redstone_block"],
+    ["minecraft:repeater", "minecraft:comparator"],
+    ["minecraft:lever", "minecraft:stone_button", "minecraft:polished_blackstone_button"],
+    ["minecraft:stone_pressure_plate", "minecraft:polished_blackstone_pressure_plate", "minecraft:light_weighted_pressure_plate", "minecraft:heavy_weighted_pressure_plate"],
+    ["minecraft:piston", "minecraft:sticky_piston"],
+    ["minecraft:observer"],
+    ["minecraft:dispenser", "minecraft:dropper"],
+    ["minecraft:hopper"],
+    ["minecraft:crafter"],
+    ["minecraft:iron_door", "minecraft:iron_trapdoor"],
+    ["minecraft:redstone_lamp"],
+    ["minecraft:daylight_detector"],
+    ["minecraft:target"],
+    ["minecraft:tripwire_hook", "minecraft:trapped_chest"],
+    ["minecraft:note_block"],
+    ["minecraft:calibrated_sculk_sensor"],
+    ["minecraft:lightning_rod"],
+    ["minecraft:slime_block", "minecraft:honey_block"],
+    ["minecraft:tnt"],
+    ["minecraft:rail", "minecraft:powered_rail", "minecraft:detector_rail", "minecraft:activator_rail"],
+    ["minecraft:minecart", "minecraft:chest_minecart", "minecraft:furnace_minecart", "minecraft:hopper_minecart", "minecraft:tnt_minecart"],
+    ["minecraft:oak_boat", "minecraft:spruce_boat", "minecraft:birch_boat", "minecraft:jungle_boat", "minecraft:acacia_boat", "minecraft:dark_oak_boat", "minecraft:mangrove_boat", "minecraft:cherry_boat", "minecraft:bamboo_raft", "cobblemon:apricorn_boat", "cobblemon:saccharine_boat"],
+    ["minecraft:oak_chest_boat", "minecraft:spruce_chest_boat", "minecraft:birch_chest_boat", "minecraft:jungle_chest_boat", "minecraft:acacia_chest_boat", "minecraft:dark_oak_chest_boat", "minecraft:mangrove_chest_boat", "minecraft:cherry_chest_boat", "minecraft:bamboo_chest_raft", "cobblemon:apricorn_chest_boat", "cobblemon:saccharine_chest_boat"]
+  ]
+}

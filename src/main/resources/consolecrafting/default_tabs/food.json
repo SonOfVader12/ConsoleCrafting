@@ -1,0 +1,22 @@
+{
+  "id": "food",
+  "name": "Food and Farming",
+  "icon": "minecraft:bread",
+  "order": 60,
+  "groups": [
+    ["minecraft:bread", "minecraft:cookie"],
+    ["minecraft:cake"],
+    ["minecraft:pumpkin_pie"],
+    ["minecraft:mushroom_stew", "minecraft:beetroot_soup", "minecraft:rabbit_stew"],
+    ["minecraft:golden_apple", "minecraft:golden_carrot", "minecraft:glistering_melon_slice"],
+    ["minecraft:dried_kelp", "minecraft:dried_kelp_block"],
+    ["minecraft:honey_bottle", "minecraft:honey_block", "minecraft:honeycomb_block"],
+    ["minecraft:sugar"],
+    ["minecraft:melon", "minecraft:melon_seeds"],
+    ["minecraft:pumpkin_seeds", "minecraft:jack_o_lantern"],
+    ["minecraft:wheat", "minecraft:hay_block"],
+    ["minecraft:bone_meal", "minecraft:bone_block"],
+    ["minecraft:composter"],
+    ["minecraft:beehive"]
+  ]
+}

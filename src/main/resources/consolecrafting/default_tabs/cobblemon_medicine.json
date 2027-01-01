@@ -1,0 +1,14 @@
+{
+  "id": "medicine",
+  "name": "Medicine",
+  "icon": "cobblemon:remedy",
+  "order": 120,
+  "groups": [
+    ["cobblemon:remedy", "cobblemon:fine_remedy", "cobblemon:superb_remedy"],
+    ["cobblemon:heal_powder"],
+    ["cobblemon:berry_juice"],
+    ["cobblemon:exp_candy_xs", "cobblemon:exp_candy_s", "cobblemon:exp_candy_m", "cobblemon:exp_candy_l"],
+    ["cobblemon:health_feather", "cobblemon:muscle_feather", "cobblemon:resist_feather", "cobblemon:genius_feather", "cobblemon:clever_feather", "cobblemon:swift_feather"],
+    ["cobblemon:adamant_mint", "cobblemon:bold_mint", "cobblemon:brave_mint", "cobblemon:calm_mint", "cobblemon:careful_mint", "cobblemon:gentle_mint", "cobblemon:hasty_mint", "cobblemon:impish_mint", "cobblemon:jolly_mint", "cobblemon:lax_mint", "cobblemon:lonely_mint", "cobblemon:mild_mint", "cobblemon:modest_mint", "cobblemon:naive_mint", "cobblemon:naughty_mint", "cobblemon:quiet_mint", "cobblemon:rash_mint", "cobblemon:relaxed_mint", "cobblemon:sassy_mint", "cobblemon:serious_mint", "cobblemon:timid_mint"]
+  ]
+}

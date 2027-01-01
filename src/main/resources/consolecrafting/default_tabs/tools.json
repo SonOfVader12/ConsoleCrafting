@@ -1,0 +1,31 @@
+{
+  "id": "tools",
+  "name": "Tools and Armor",
+  "icon": "minecraft:iron_pickaxe",
+  "order": 40,
+  "groups": [
+    ["minecraft:wooden_sword", "minecraft:stone_sword", "minecraft:iron_sword", "minecraft:golden_sword", "minecraft:diamond_sword"],
+    ["minecraft:wooden_pickaxe", "minecraft:stone_pickaxe", "minecraft:iron_pickaxe", "minecraft:golden_pickaxe", "minecraft:diamond_pickaxe"],
+    ["minecraft:wooden_axe", "minecraft:stone_axe", "minecraft:iron_axe", "minecraft:golden_axe", "minecraft:diamond_axe"],
+    ["minecraft:wooden_shovel", "minecraft:stone_shovel", "minecraft:iron_shovel", "minecraft:golden_shovel", "minecraft:diamond_shovel"],
+    ["minecraft:wooden_hoe", "minecraft:stone_hoe", "minecraft:iron_hoe", "minecraft:golden_hoe", "minecraft:diamond_hoe"],
+    ["minecraft:leather_helmet", "minecraft:iron_helmet", "minecraft:golden_helmet", "minecraft:diamond_helmet", "minecraft:turtle_helmet"],
+    ["minecraft:leather_chestplate", "minecraft:iron_chestplate", "minecraft:golden_chestplate", "minecraft:diamond_chestplate"],
+    ["minecraft:leather_leggings", "minecraft:iron_leggings", "minecraft:golden_leggings", "minecraft:diamond_leggings"],
+    ["minecraft:leather_boots", "minecraft:iron_boots", "minecraft:golden_boots", "minecraft:diamond_boots"],
+    ["minecraft:bow", "minecraft:crossbow"],
+    ["minecraft:arrow", "minecraft:spectral_arrow"],
+    ["minecraft:shield"],
+    ["minecraft:mace", "minecraft:wind_charge"],
+    ["minecraft:shears"],
+    ["minecraft:flint_and_steel", "minecraft:fire_charge"],
+    ["minecraft:bucket"],
+    ["minecraft:fishing_rod", "minecraft:carrot_on_a_stick", "minecraft:warped_fungus_on_a_stick"],
+    ["minecraft:brush", "minecraft:spyglass"],
+    ["minecraft:compass", "minecraft:recovery_compass", "minecraft:clock"],
+    ["minecraft:map"],
+    ["minecraft:bundle"],
+    ["minecraft:lead"],
+    ["minecraft:wolf_armor", "minecraft:leather_horse_armor"]
+  ]
+}

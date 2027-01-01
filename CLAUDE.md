@@ -1,0 +1,142 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Status
+
+Milestones 2 to 6 are done: the server-checked craft request, tabs loaded from files and synced from the server, the console screen that shows them, a settings menu with an on/off switch, and controller support. Controller support was tested in the dev client with a real Xbox controller; other controllers and remapped buttons are untested. Milestone 7 is partly done: the install guide and release checklist are written, and the built jar was run outside the dev environment, but the playtest with two players and a real launcher is still to do. EMI below is planned, not built. Cobblemon 1.8.4 loads in dev runs and game tests, and `EveryRecipeGameTest` checks that every loaded recipe with a fixed result can be crafted.
+
+## Commands
+
+On Windows use `.\gradlew.bat` in PowerShell, or `./gradlew` in Git Bash.
+
+- Build and run all tests, unit and game: `./gradlew build` (mod jar goes to `build/libs/`)
+- Unit tests only: `./gradlew test`
+- Server game tests only: `./gradlew runGametest` (real server, headless, no EULA needed)
+- Single test: `./gradlew test --tests '*MinecraftBootstrapTest.itemsAndStacksWorkInTests'`
+- Dev client: `./gradlew runClient` (add `-PwithoutModMenu` or `-PwithoutControlify` to run without that mod)
+- Dev server: `./gradlew runServer` (stops until the user accepts the Minecraft EULA in `run/eula.txt`)
+- Deploy to the user's Prism test instance: `.\scripts\deploy.ps1` (see `docs/deploy.md`; both are gitignored, so they exist only on the user's machine)
+
+`runClient` and `runServer` share the `run/` folder, and so the same `config/consolecrafting/tabs/` files. To tell a player's tabs from the server's, give one of them its own folder with a Loom run config that sets `runDir`.
+
+To release, follow `docs/release-checklist.md`. `clean` deletes all of `build/`, including any notes or logs saved there.
+
+No linter is configured.
+
+## Code layout and build
+
+- `src/main` is common and server code; `src/client` is client-only. The split is enforced at compile time: `src/main` cannot reference client classes.
+- Names come from official Mojang mappings (`ResourceLocation`, `ItemStack`), not Yarn. Many Fabric examples use Yarn names.
+- Unit tests run through `fabric-loader-junit`. Tests that touch items or registries must call `SharedConstants.tryDetectVersion()` and `Bootstrap.bootStrap()` first, as in `MinecraftBootstrapTest`.
+- Loom is pinned to 1.17.x in `gradle.properties` because 1.18 and newer need Java 25 to run. The project uses Java 21.
+- The minimums in `fabric.mod.json` are the versions tested, not proven limits. Keep the loader one in the form `>=x.y.z`, which the deploy script reads. Below 0.20.0 it would also make the loader apply this mod's mixins with older compatibility rules.
+- The jar has no refmap, and that is correct: Loom writes the intermediary names straight into the mixins.
+- Cobblemon is a local runtime mod only: never compile against it or bundle it. Loom drops the libraries inside its jar, so `build.gradle` lists them by hand, and the Kotlin plugin is there only so Loom remaps Cobblemon correctly. When updating Cobblemon, update those versions in `gradle.properties` to match the new jar's `META-INF/jars`. If a run hangs at startup, look for an "Uncaught exception in thread Cobblemon Showdown" error in the log.
+- Mod Menu is optional: compiled against by the client code only, present in dev runs, never bundled. Only `ModMenuIntegration` may reference its classes, and only the `modmenu` entrypoint loads it. Text Placeholder API is there only because Mod Menu requires it.
+- Controlify is optional in the same way. Only `ControlifyIntegration` and `ConsoleCraftingController` may reference its classes, and only the `controlify` entrypoint loads them. YACL is there only because Controlify requires it. Loom drops the libraries inside both jars, so the `extractControlifyLibraries` task takes them out of those jars for dev runs. Controlify is LGPL: compile against it, but never copy its code.
+
+## What this is
+
+A standalone Fabric mod for Minecraft 1.21.1 (the version Cobblemon targets) that replaces the crafting table screen with one inspired by Minecraft's console editions. It is for a Cobblemon server played with friends, which may later open to the public. The server and every player install it.
+
+## Decided constraints
+
+- **Inspired by the console editions, written from scratch.** This repo is Apache-2.0, so don't copy code from other mods without asking.
+- **Version 1 covers crafting-table recipes only.** Inventory crafting, Cobblemon's campfire pot and brewing keep their own screens.
+- **Regular Java look.** Reuse vanilla textures.
+- **All supported recipes are visible from the start.** Uncraftable ones are greyed out with the needed ingredients shown, not hidden.
+- **A settings menu can turn the mod off,** restoring the regular crafting screen.
+- **Controller support is core** and builds on Controlify.
+- **The server sends a default tab layout and each player can override it** with their own tab files. Layout is display only and never affects what the server lets a player craft.
+- **EMI is optional.** The mod must work without it.
+
+## Architecture
+
+| Part | Side | Job |
+| --- | --- | --- |
+| Crafting screen | Client | Tabs, recipe row, variant scrolling, ingredient preview |
+| Tab listings | Server default sent to client, client can override; both from JSON | Decide which recipes sit in which tab and group |
+| Craft request | Client to server | Send the chosen recipe ID |
+| Craft handler | Server | Check station and ingredients, consume them, give the result and any leftovers |
+
+The server decides every craft. The client sends only a recipe ID, and the server trusts nothing else, so a modified client cannot create items. Item duplication or loss is the main risk: craft handler changes need automated tests for stacks, full inventories and leftovers.
+
+The server side exists in `src/main/.../craft/`: `CraftRequestHandler` does the player and menu checks and side effects, and `CraftPlanner` computes the whole craft before anything changes, with no player or network code so it can be unit tested. Behaviors to keep:
+
+- Ingredients come from the main inventory and hotbar only. Damaged, enchanted, named or filled items are never used.
+- "Filled" includes any data from another mod that differs from the item's default (`IngredientMatcher.isUsable`), because this mod cannot tell a backpack's contents from anything else. `noRecipeMakesAProtectedIngredient` checks that no loaded recipe needs an item that this rule refuses.
+- If the result does not fit, nothing changes. Leftovers that do not fit are dropped at the player.
+- Do not use `Inventory.add` for results: it silently deletes overflow for creative players.
+
+Requests arrive in `network/CraftRequestReceiver`, which applies `CraftLimits` before any recipe is looked up and sends a `CraftRefusedPayload` when a craft is refused. Behaviors to keep:
+
+- The request limit (40 a second, 200 at once) must stay above holding Enter, which crafts about 30 times a second, and must use real time rather than ticks, so that server lag does not reject normal play.
+- Refusals are logged and sent at most about once a second per player, so a flood of requests cannot cause a flood of replies.
+- The refusal carries only the position of a `CraftStatus`. Add new values at the end, each with a `consolecrafting.refused.*` message.
+
+The tab side exists in `src/main/.../tabs/`, with no networking or client classes so it can be unit tested: `TabFolder` and `TabParser` read files, `TabLayout` merges by ID, `TabResolver` turns a layout plus recipes into `ResolvedTabs`. `ServerTabSync` sends the layout on join and after `/reload`. `ClientTabs.current()` is what the screen should read. A mixin tells it when recipes arrive, because Fabric API has no event for that in 1.21.1.
+
+The screen is in `src/client`: `CraftingScreenSwap` replaces the vanilla crafting table screen as it opens, through a mixin on `Minecraft.setScreen`. It leaves the vanilla screen alone if the server lacks the mod, if there are no tabs, or if another mod opens its own subclass. `ConsoleCraftingScreen` draws and handles input; `TabSelection` in `tabs/` holds what is selected and scrolled, so that it can be unit tested. Behaviors to keep:
+
+- It runs the same `CraftPlanner` as the server to grey things out, but only as a prediction. It never changes the inventory itself.
+- It must fit 320x240, Minecraft's smallest scaled window.
+- A refusal covers the tab's name for a few seconds, or goes to the action bar if the screen is closed or closes meanwhile, as it does when the table is broken. It is skipped when the client already predicts the same reason for the recipe it last asked for, which happens whenever Enter is held until the ingredients run out.
+- A `/reload` replaces the tabs while the screen is open. The selected recipe must stay selected (`TabSelection.restore`), or a held Enter would craft something else.
+- When something else closes the screen, such as a nether portal, `CraftingScreenSwap` must tell the server. Vanilla does that only for its own container screens.
+- The "Regular grid" button must stay: special recipes (fireworks, dyed armor, map copying, repairs) can only be crafted there.
+
+Controller input is in `ConsoleCraftingController`, a Controlify `ScreenProcessor` that `ControlifyIntegration` registers for the console screen. It calls the same package-private actions as the keyboard. Behaviors to keep:
+
+- Use Controlify's own GUI bindings, never fixed buttons, so that remapped buttons and their icons stay correct.
+- The screen overrides `setInitialFocus` to do nothing. Otherwise Controlify or the keyboard would give a button the focus, which competes with the selected recipe.
+- Buttons act on the press, not on the release like most Controlify screens, so that a button held since before the screen opened does nothing. Holding A repeats about seven times a second.
+- The virtual mouse is off here unless the player turns it on, and then Controlify handles everything except changing tabs.
+- Hints for actions without a button of their own go beside the tabs (previous and next tab) and between the two bottom buttons (close). Controlify's icons are 16 pixels wide, so at 320x240 only 10 tabs fit between them. The same 10 show without a controller, so that the tabs do not move when the input changes.
+
+The settings are in `src/main/.../settings/`: `Settings` reads and writes `config/consolecrafting/settings.json`. It sits in common code only so that it can be unit tested; only the client may use it, through `ConsoleCraftingClient.settings()`. `SettingsScreen` opens from a button on the console screen, a key that is unbound by default (`SettingsKey`), and Mod Menu. Behaviors to keep:
+
+- When off, `CraftingScreenSwap` leaves the vanilla screen alone, with nothing added to it.
+- A settings file that cannot be read gives the defaults and a log warning, and is not overwritten until the player changes a setting.
+- Opening the settings over a crafting table keeps the table open on the server. `CraftingScreenSwap.returnTo` checks that it is still open before showing it again, as the console screen or as the vanilla grid.
+
+Known gaps: a mod that keeps an item's contents on the server and nothing on the item itself cannot be detected, so such a container can be used up while full. Decorations such as armor trims, dyes, banner patterns and lore do not protect an item, and neither does being a filled map.
+
+## Tab configuration
+
+Each tab is one JSON file in `config/consolecrafting/tabs/`; adding a tab must not need code. All five fields are required:
+
+```json
+{
+  "id": "poke_balls",
+  "name": "Poké Balls",
+  "icon": "cobblemon:poke_ball",
+  "order": 10,
+  "groups": [
+    ["cobblemon:poke_ball", "cobblemon:great_ball", "cobblemon:ultra_ball"]
+  ]
+}
+```
+
+- Player and server tabs combine by `id`: a player's file replaces the server tab with the same `id`, other server tabs still show, and new `id`s add tabs.
+- The built-in default tabs are in `src/main/resources/consolecrafting/default_tabs/`. The server's own files override them by `id`. `TabsGameTest` checks that every item they name exists and has a recipe; update its tab count when adding one.
+- A tab with empty `groups` hides the server tab with that `id`.
+- Never write the built-in default tabs into a player's config folder. Those copies would count as overrides and hide every server's layout.
+- Each group is one slot whose variants the player scrolls through.
+- Entries name the crafted **item**, not a recipe ID; every recipe for that item appears.
+- Recipes no file lists go to an automatic tab named after their mod, so nothing becomes uncraftable.
+- A file with an error is skipped and logged. The tab it would have replaced stays; otherwise its recipes fall back to the automatic tab. If two files share an `id`, the first file name wins.
+- Items that do not exist are not errors, so one layout works with and without a mod.
+- Recipes with no fixed result (e.g. firework variants) are left out, because the server rejects them.
+
+## Build order
+
+1. Fabric 1.21.1 project and dev environment with Cobblemon (done)
+2. One recipe crafted through a server-checked request (done)
+3. Tabs from config files, plus automatic mod tabs (done)
+4. Screen with variants and missing-ingredient display (done)
+5. Settings menu with the on/off switch (done)
+6. Controller navigation (done)
+7. Package for friends: install guide (`docs/installing.md`) and release checklist (`docs/release-checklist.md`) (done); playtest by following the checklist (to do)
+
+Stretch goals, in order: search, an in-game tab editor that saves to the same config files, EMI integration.

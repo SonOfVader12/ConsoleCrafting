@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "consolecrafting-gametest",
+  "version": "1.0.0",
+  "name": "Console Crafting Game Tests",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["io.github.sonofvader12.consolecrafting.gametest.ModdedTestItems"],
+    "fabric-gametest": [
+      "io.github.sonofvader12.consolecrafting.gametest.CraftRequestGameTest",
+      "io.github.sonofvader12.consolecrafting.gametest.EveryRecipeGameTest",
+      "io.github.sonofvader12.consolecrafting.gametest.TabsGameTest"
+    ]
+  },
+  "depends": {
+    "consolecrafting": "*",
+    "fabric-api": "*"
+  }
+}

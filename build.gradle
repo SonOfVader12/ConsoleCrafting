@@ -1,0 +1,171 @@
+import java.time.Duration
+import javax.inject.Inject
+
+plugins {
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+	// This mod is plain Java. Loom only remaps Kotlin metadata when this plugin is present, and Cobblemon
+	// crashes on startup in the dev environment without that.
+	id 'org.jetbrains.kotlin.jvm' version "${kotlin_plugin_version}"
+}
+
+sourceSets {
+	// In-game server tests, kept out of the mod jar.
+	gametest {
+		compileClasspath += main.compileClasspath + main.output
+		runtimeClasspath += main.runtimeClasspath + main.output
+	}
+}
+
+repositories {
+	// Loom adds the Minecraft and Fabric repositories itself; this one is for JUnit.
+	mavenCentral()
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = 'Modrinth'
+				url = 'https://api.modrinth.com/maven'
+			}
+		}
+		filter {
+			includeGroup 'maven.modrinth'
+		}
+	}
+}
+
+loom {
+	// Client-only code lives in src/client, so common code cannot reference it by accident.
+	splitEnvironmentSourceSets()
+
+	mods {
+		"consolecrafting" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+		"consolecrafting-gametest" {
+			sourceSet sourceSets.gametest
+		}
+	}
+
+	runs {
+		gametest {
+			server()
+			name = 'Game Tests'
+			source sourceSets.gametest
+			// Own folder, so tests never touch the dev world in run/.
+			runDir = 'build/gametest'
+			vmArg '-Dfabric-api.gametest'
+			vmArg "-Dfabric-api.gametest.report-file=${layout.buildDirectory.file('test-results/gametest/gametest.xml').get().asFile}"
+			ideConfigGenerated = false
+		}
+	}
+}
+
+configurations {
+	cobblemonIcu
+	controlifyJars {
+		transitive = false
+	}
+}
+
+// Like Cobblemon, Controlify and YACL bundle libraries that Loom drops, such as the one that reads controllers.
+interface Archives {
+	@Inject
+	ArchiveOperations getOperations()
+}
+// The configuration cache does not allow the script's own zipTree here.
+def archives = objects.newInstance(Archives).operations
+def controlifyLibraries = tasks.register('extractControlifyLibraries', Sync) {
+	from(configurations.controlifyJars.elements.map { jars -> jars.collect { archives.zipTree(it) } }) {
+		include 'META-INF/jars/*.jar'
+		// Already present: one comes with Fabric Loader, the other is an older copy of the YACL below.
+		exclude '**/mixinextras-*', '**/yet-another-config-lib-*'
+		eachFile { path = name }
+		includeEmptyDirs = false
+	}
+	into layout.buildDirectory.dir('controlify-libraries')
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Dev runs and game tests only: never compiled against, never bundled.
+	modLocalRuntime "maven.modrinth:cobblemon:${project.cobblemon_version}"
+	// Cobblemon bundles these, but Loom drops bundled jars from mods it remaps. Without GraalVM the game
+	// hangs on startup, waiting for Cobblemon's battle engine.
+	modLocalRuntime "net.fabricmc:fabric-language-kotlin:${project.fabric_kotlin_version}"
+	localRuntime "org.graalvm.js:js:${project.cobblemon_graal_version}"
+	// As files, not a normal dependency: that would resolve to Minecraft's own ICU, which Loom removes from
+	// server runs because vanilla only uses it on the client.
+	cobblemonIcu "com.ibm.icu:icu4j:${project.cobblemon_icu_version}"
+	localRuntime files(configurations.cobblemonIcu)
+	localRuntime "org.mongodb:mongodb-driver-sync:${project.cobblemon_mongodb_version}"
+
+	// Optional at runtime, so compiled against but never bundled. Dev runs include them unless told otherwise.
+	modClientCompileOnly "maven.modrinth:modmenu:${project.modmenu_version}"
+	if (!providers.gradleProperty('withoutModMenu').present) {
+		modClientRuntimeOnly "maven.modrinth:modmenu:${project.modmenu_version}"
+		modClientRuntimeOnly "maven.modrinth:placeholder-api:${project.placeholder_api_version}"
+	}
+	modClientCompileOnly "maven.modrinth:controlify:${project.controlify_version}"
+	if (!providers.gradleProperty('withoutControlify').present) {
+		modClientRuntimeOnly "maven.modrinth:controlify:${project.controlify_version}"
+		modClientRuntimeOnly "maven.modrinth:yacl:${project.yacl_version}"
+		controlifyJars "maven.modrinth:controlify:${project.controlify_version}"
+		controlifyJars "maven.modrinth:yacl:${project.yacl_version}"
+		clientRuntimeOnly fileTree(controlifyLibraries.map { it.destinationDir }) {
+			builtBy controlifyLibraries
+		}
+	}
+
+	testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
+}
+
+processResources {
+	def version = project.version
+	inputs.property 'version', version
+
+	filesMatching('fabric.mod.json') {
+		expand 'version': version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 21
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
+}
+
+test {
+	useJUnitPlatform()
+}
+
+check.dependsOn 'runGametest'
+
+tasks.named('runGametest') {
+	// A mod that hangs during startup would otherwise block the build forever.
+	timeout = Duration.ofMinutes(3)
+}
+
+tasks.named('runClient') {
+	// Skips the first-launch narrator screen, which returns every time the client closes before it is answered.
+	def options = file('run/options.txt')
+	doFirst {
+		def lines = options.exists() ? options.readLines('UTF-8') : ['version:3955'] // 1.21.1's data version
+		lines.removeAll { it.startsWith('onboardAccessibility:') }
+		options.parentFile.mkdirs()
+		options.setText((lines + 'onboardAccessibility:false').join('\n') + '\n', 'UTF-8')
+	}
+}
+
+jar {
+	from('LICENSE') {
+		rename { "${it}_consolecrafting" }
+	}
+}
