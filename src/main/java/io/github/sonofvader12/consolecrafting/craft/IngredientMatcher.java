@@ -13,7 +13,7 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 /** Chooses which inventory slot supplies each ingredient. */
 final class IngredientMatcher {
-	private static final int UNASSIGNED = -1;
+	static final int UNASSIGNED = -1;
 
 	private final List<Ingredient> ingredients;
 	private final List<ItemStack> slots;
@@ -43,11 +43,15 @@ final class IngredientMatcher {
 	 * @return the slot index for each ingredient, or null if they cannot all be supplied
 	 */
 	static int[] match(List<Ingredient> ingredients, List<ItemStack> slots) {
+		int[] slotFor = matchAsManyAsPossible(ingredients, slots);
+		return Arrays.stream(slotFor).anyMatch(slot -> slot == UNASSIGNED) ? null : slotFor;
+	}
+
+	/** @return the slot index for each ingredient, or {@link #UNASSIGNED} for those that cannot be supplied */
+	static int[] matchAsManyAsPossible(List<Ingredient> ingredients, List<ItemStack> slots) {
 		IngredientMatcher matcher = new IngredientMatcher(ingredients, slots);
 		for (int ingredient = 0; ingredient < ingredients.size(); ingredient++) {
-			if (!matcher.assign(ingredient, new boolean[slots.size()])) {
-				return null;
-			}
+			matcher.assign(ingredient, new boolean[slots.size()]);
 		}
 		return matcher.slotFor;
 	}

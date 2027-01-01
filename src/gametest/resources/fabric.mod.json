@@ -5,7 +5,11 @@
   "name": "Console Crafting Game Tests",
   "environment": "*",
   "entrypoints": {
-    "fabric-gametest": ["io.github.sonofvader12.consolecrafting.gametest.CraftRequestGameTest"]
+    "fabric-gametest": [
+      "io.github.sonofvader12.consolecrafting.gametest.CraftRequestGameTest",
+      "io.github.sonofvader12.consolecrafting.gametest.EveryRecipeGameTest",
+      "io.github.sonofvader12.consolecrafting.gametest.TabsGameTest"
+    ]
   },
   "depends": {
     "consolecrafting": "*",

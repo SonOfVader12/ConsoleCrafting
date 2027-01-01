@@ -14,6 +14,12 @@
     "main": ["io.github.sonofvader12.consolecrafting.ConsoleCrafting"],
     "client": ["io.github.sonofvader12.consolecrafting.client.ConsoleCraftingClient"]
   },
+  "mixins": [
+    {
+      "config": "consolecrafting.client.mixins.json",
+      "environment": "client"
+    }
+  ],
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "~1.21.1",

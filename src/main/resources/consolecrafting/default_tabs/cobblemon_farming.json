@@ -1,0 +1,15 @@
+{
+  "id": "farming",
+  "name": "Farming and Cooking",
+  "icon": "cobblemon:vivichoke_seeds",
+  "order": 140,
+  "groups": [
+    ["cobblemon:campfire_pot_red", "cobblemon:campfire_pot_yellow", "cobblemon:campfire_pot_green", "cobblemon:campfire_pot_blue", "cobblemon:campfire_pot_pink", "cobblemon:campfire_pot_black", "cobblemon:campfire_pot_white"],
+    ["cobblemon:leek_and_potato_stew"],
+    ["cobblemon:vivichoke_seeds"],
+    ["cobblemon:hearty_grains", "cobblemon:hearty_grain_bale"],
+    ["cobblemon:mulch_base", "cobblemon:growth_mulch", "cobblemon:rich_mulch", "cobblemon:surprise_mulch", "cobblemon:loamy_mulch", "cobblemon:coarse_mulch", "cobblemon:peat_mulch", "cobblemon:humid_mulch", "cobblemon:sandy_mulch"],
+    ["cobblemon:peat_block"],
+    ["cobblemon:pokerod_smithing_template"]
+  ]
+}

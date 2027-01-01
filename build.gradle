@@ -1,5 +1,10 @@
+import java.time.Duration
+
 plugins {
 	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+	// This mod is plain Java. Loom only remaps Kotlin metadata when this plugin is present, and Cobblemon
+	// crashes on startup in the dev environment without that.
+	id 'org.jetbrains.kotlin.jvm' version "${kotlin_plugin_version}"
 }
 
 sourceSets {
@@ -13,6 +18,17 @@ sourceSets {
 repositories {
 	// Loom adds the Minecraft and Fabric repositories itself; this one is for JUnit.
 	mavenCentral()
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = 'Modrinth'
+				url = 'https://api.modrinth.com/maven'
+			}
+		}
+		filter {
+			includeGroup 'maven.modrinth'
+		}
+	}
 }
 
 loom {
@@ -43,11 +59,27 @@ loom {
 	}
 }
 
+configurations {
+	cobblemonIcu
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	mappings loom.officialMojangMappings()
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Dev runs and game tests only: never compiled against, never bundled.
+	modLocalRuntime "maven.modrinth:cobblemon:${project.cobblemon_version}"
+	// Cobblemon bundles these, but Loom drops bundled jars from mods it remaps. Without GraalVM the game
+	// hangs on startup, waiting for Cobblemon's battle engine.
+	modLocalRuntime "net.fabricmc:fabric-language-kotlin:${project.fabric_kotlin_version}"
+	localRuntime "org.graalvm.js:js:${project.cobblemon_graal_version}"
+	// As files, not a normal dependency: that would resolve to Minecraft's own ICU, which Loom removes from
+	// server runs because vanilla only uses it on the client.
+	cobblemonIcu "com.ibm.icu:icu4j:${project.cobblemon_icu_version}"
+	localRuntime files(configurations.cobblemonIcu)
+	localRuntime "org.mongodb:mongodb-driver-sync:${project.cobblemon_mongodb_version}"
 
 	testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
 }
@@ -76,6 +108,22 @@ test {
 }
 
 check.dependsOn 'runGametest'
+
+tasks.named('runGametest') {
+	// A mod that hangs during startup would otherwise block the build forever.
+	timeout = Duration.ofMinutes(3)
+}
+
+tasks.named('runClient') {
+	// Skips the first-launch narrator screen, which returns every time the client closes before it is answered.
+	def options = file('run/options.txt')
+	doFirst {
+		def lines = options.exists() ? options.readLines('UTF-8') : ['version:3955'] // 1.21.1's data version
+		lines.removeAll { it.startsWith('onboardAccessibility:') }
+		options.parentFile.mkdirs()
+		options.setText((lines + 'onboardAccessibility:false').join('\n') + '\n', 'UTF-8')
+	}
+}
 
 jar {
 	from('LICENSE') {

@@ -24,37 +24,76 @@ public final class CraftPlanner {
 		}
 	}
 
-	public static Outcome plan(CraftingRecipe recipe, List<ItemStack> slots, Level level, HolderLookup.Provider registries) {
-		if (recipe.isSpecial() || !recipe.canCraftInDimensions(GRID_SIZE, GRID_SIZE)) {
-			return Outcome.failed(CraftStatus.UNSUPPORTED_RECIPE);
-		}
+	/**
+	 * One filled cell of the 3x3 grid, for display.
+	 *
+	 * @param position index into the 3x3 grid, row by row
+	 * @param supplied the item that would be used, or empty if the player lacks it
+	 */
+	public record Cell(int position, Ingredient ingredient, ItemStack supplied) {
+	}
 
-		List<Ingredient> layout = recipe.getIngredients();
-		int width;
-		int height;
-		if (recipe instanceof ShapedRecipe shaped) {
-			width = shaped.getWidth();
-			height = shaped.getHeight();
-		} else {
-			// Unknown mod recipe types land here too; recipe.matches() below rejects them if position matters.
-			layout = layout.stream().filter(ingredient -> !ingredient.isEmpty()).toList();
-			width = Math.min(layout.size(), GRID_SIZE);
-			height = Math.ceilDiv(layout.size(), GRID_SIZE);
-		}
-
-		List<Ingredient> needed = new ArrayList<>();
-		List<Integer> neededAt = new ArrayList<>();
-		for (int position = 0; position < layout.size(); position++) {
-			if (!layout.get(position).isEmpty()) {
-				needed.add(layout.get(position));
-				neededAt.add(position);
+	/** Where a recipe's ingredients go, using only as much of the grid as it needs. */
+	private record Layout(int width, int height, List<Ingredient> needed, List<Integer> neededAt) {
+		/** @return null if the recipe cannot be laid out on a crafting table */
+		private static Layout of(CraftingRecipe recipe) {
+			if (recipe.isSpecial() || !recipe.canCraftInDimensions(GRID_SIZE, GRID_SIZE)) {
+				return null;
 			}
+
+			List<Ingredient> layout = recipe.getIngredients();
+			int width;
+			int height;
+			if (recipe instanceof ShapedRecipe shaped) {
+				width = shaped.getWidth();
+				height = shaped.getHeight();
+			} else {
+				// Unknown mod recipe types land here too; recipe.matches() in plan() rejects them if position matters.
+				layout = layout.stream().filter(ingredient -> !ingredient.isEmpty()).toList();
+				width = Math.min(layout.size(), GRID_SIZE);
+				height = Math.ceilDiv(layout.size(), GRID_SIZE);
+			}
+
+			List<Ingredient> needed = new ArrayList<>();
+			List<Integer> neededAt = new ArrayList<>();
+			for (int position = 0; position < layout.size(); position++) {
+				if (!layout.get(position).isEmpty()) {
+					needed.add(layout.get(position));
+					neededAt.add(position);
+				}
+			}
+			if (needed.isEmpty() || width > GRID_SIZE || height > GRID_SIZE || layout.size() > width * height) {
+				return null;
+			}
+			return new Layout(width, height, needed, neededAt);
 		}
-		if (needed.isEmpty() || width > GRID_SIZE || height > GRID_SIZE || layout.size() > width * height) {
+	}
+
+	/** Shows which ingredients {@code slots} can supply. Empty if the recipe is unsupported. */
+	public static List<Cell> preview(CraftingRecipe recipe, List<ItemStack> slots) {
+		Layout layout = Layout.of(recipe);
+		if (layout == null) {
+			return List.of();
+		}
+		int[] slotFor = IngredientMatcher.matchAsManyAsPossible(layout.needed(), slots);
+		List<Cell> cells = new ArrayList<>();
+		for (int i = 0; i < slotFor.length; i++) {
+			int position = layout.neededAt().get(i);
+			cells.add(new Cell(position / layout.width() * GRID_SIZE + position % layout.width(), layout.needed().get(i),
+					slotFor[i] == IngredientMatcher.UNASSIGNED ? ItemStack.EMPTY : slots.get(slotFor[i]).copyWithCount(1)));
+		}
+		return cells;
+	}
+
+	public static Outcome plan(CraftingRecipe recipe, List<ItemStack> slots, Level level, HolderLookup.Provider registries) {
+		Layout layout = Layout.of(recipe);
+		if (layout == null) {
 			return Outcome.failed(CraftStatus.UNSUPPORTED_RECIPE);
 		}
+		int width = layout.width();
+		int height = layout.height();
 
-		int[] slotFor = IngredientMatcher.match(needed, slots);
+		int[] slotFor = IngredientMatcher.match(layout.needed(), slots);
 		if (slotFor == null) {
 			return Outcome.failed(CraftStatus.MISSING_INGREDIENTS);
 		}
@@ -66,7 +105,7 @@ public final class CraftPlanner {
 		}
 		for (int i = 0; i < slotFor.length; i++) {
 			consumed[slotFor[i]]++;
-			grid.set(neededAt.get(i), slots.get(slotFor[i]).copyWithCount(1));
+			grid.set(layout.neededAt().get(i), slots.get(slotFor[i]).copyWithCount(1));
 		}
 
 		CraftingInput input = CraftingInput.of(width, height, grid);

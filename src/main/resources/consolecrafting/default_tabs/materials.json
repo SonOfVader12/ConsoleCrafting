@@ -1,0 +1,27 @@
+{
+  "id": "materials",
+  "name": "Materials",
+  "icon": "minecraft:iron_ingot",
+  "order": 80,
+  "groups": [
+    ["minecraft:iron_ingot", "minecraft:gold_ingot", "minecraft:copper_ingot", "minecraft:netherite_ingot"],
+    ["minecraft:iron_nugget", "minecraft:gold_nugget"],
+    ["minecraft:diamond", "minecraft:emerald", "minecraft:lapis_lazuli", "minecraft:redstone", "minecraft:coal"],
+    ["minecraft:raw_iron", "minecraft:raw_gold", "minecraft:raw_copper"],
+    ["minecraft:iron_block", "minecraft:gold_block", "minecraft:diamond_block", "minecraft:emerald_block", "minecraft:lapis_block", "minecraft:coal_block", "minecraft:netherite_block"],
+    ["minecraft:raw_iron_block", "minecraft:raw_gold_block", "minecraft:raw_copper_block"],
+    ["minecraft:amethyst_block"],
+    ["minecraft:paper"],
+    ["minecraft:leather"],
+    ["minecraft:glass_bottle"],
+    ["minecraft:slime_ball", "minecraft:magma_cream"],
+    ["minecraft:blaze_powder", "minecraft:ender_eye"],
+    ["minecraft:fermented_spider_eye"],
+    ["minecraft:clay", "minecraft:dripstone_block"],
+    ["minecraft:coarse_dirt", "minecraft:muddy_mangrove_roots"],
+    ["minecraft:packed_ice", "minecraft:blue_ice"],
+    ["minecraft:obsidian", "minecraft:magma_block"],
+    ["minecraft:nether_wart_block"],
+    ["minecraft:netherite_upgrade_smithing_template", "minecraft:coast_armor_trim_smithing_template", "minecraft:dune_armor_trim_smithing_template", "minecraft:wayfinder_armor_trim_smithing_template", "minecraft:raiser_armor_trim_smithing_template", "minecraft:shaper_armor_trim_smithing_template", "minecraft:host_armor_trim_smithing_template", "minecraft:ward_armor_trim_smithing_template", "minecraft:silence_armor_trim_smithing_template", "minecraft:tide_armor_trim_smithing_template", "minecraft:snout_armor_trim_smithing_template", "minecraft:rib_armor_trim_smithing_template", "minecraft:eye_armor_trim_smithing_template", "minecraft:spire_armor_trim_smithing_template", "minecraft:flow_armor_trim_smithing_template", "minecraft:bolt_armor_trim_smithing_template", "minecraft:sentry_armor_trim_smithing_template", "minecraft:vex_armor_trim_smithing_template", "minecraft:wild_armor_trim_smithing_template"]
+  ]
+}

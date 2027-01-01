@@ -6,7 +6,7 @@ import net.fabricmc.api.ClientModInitializer;
 public class ConsoleCraftingClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
-		TemporaryCraftButton.registerIfEnabled();
+		ClientTabs.register();
 		ConsoleCrafting.LOGGER.info("Console Crafting client loaded");
 	}
 }

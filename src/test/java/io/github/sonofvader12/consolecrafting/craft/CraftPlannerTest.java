@@ -284,6 +284,28 @@ class CraftPlannerTest {
 		assertEquals(4, total(slots));
 	}
 
+	@Test
+	void previewPlacesIngredientsInTheThreeByThreeGrid() {
+		List<CraftPlanner.Cell> shaped = CraftPlanner.preview(sticks(), inventory(stack(Items.OAK_PLANKS, 2)));
+		assertEquals(List.of(0, 3), shaped.stream().map(CraftPlanner.Cell::position).toList());
+
+		Ingredient flint = Ingredient.of(Items.FLINT);
+		List<CraftPlanner.Cell> shapeless = CraftPlanner.preview(
+				shapeless(new ItemStack(Items.STONE), flint, flint, flint, flint), inventory());
+		assertEquals(List.of(0, 1, 2, 3), shapeless.stream().map(CraftPlanner.Cell::position).toList());
+	}
+
+	@Test
+	void previewMarksOnlyWhatIsReallyMissing() {
+		Ingredient anyPlanks = Ingredient.of(Items.OAK_PLANKS, Items.BIRCH_PLANKS);
+		CraftingRecipe recipe = shapeless(new ItemStack(Items.BARREL), anyPlanks, Ingredient.of(Items.OAK_PLANKS), Ingredient.of(Items.STRING));
+		List<ItemStack> slots = inventory(stack(Items.OAK_PLANKS, 1), stack(Items.BIRCH_PLANKS, 1));
+
+		assertEquals(List.of(Items.BIRCH_PLANKS, Items.OAK_PLANKS, Items.AIR),
+				CraftPlanner.preview(recipe, slots).stream().map(cell -> cell.supplied().getItem()).toList());
+		assertCounts(slots, Map.of(Items.OAK_PLANKS, 1, Items.BIRCH_PLANKS, 1));
+	}
+
 	private static CraftingRecipe sticks() {
 		return shaped(new ItemStack(Items.STICK, 4), Map.of('#', Ingredient.of(Items.OAK_PLANKS, Items.BIRCH_PLANKS)), "#", "#");
 	}

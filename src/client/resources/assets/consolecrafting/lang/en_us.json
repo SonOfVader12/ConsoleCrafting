@@ -1,0 +1,9 @@
+{
+  "consolecrafting.screen.craft": "Craft",
+  "consolecrafting.screen.missing_ingredients": "Missing ingredients",
+  "consolecrafting.screen.no_room": "Inventory is full",
+  "consolecrafting.screen.locked": "Recipe not unlocked",
+  "consolecrafting.screen.unavailable": "Can't be crafted here",
+  "consolecrafting.screen.missing": "You don't have this",
+  "consolecrafting.screen.regular_grid": "Regular grid"
+}

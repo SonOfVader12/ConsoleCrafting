@@ -2,6 +2,7 @@ package io.github.sonofvader12.consolecrafting;
 
 import io.github.sonofvader12.consolecrafting.craft.CraftRequestHandler;
 import io.github.sonofvader12.consolecrafting.network.CraftRequestPayload;
+import io.github.sonofvader12.consolecrafting.network.ServerTabSync;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -19,6 +20,7 @@ public class ConsoleCrafting implements ModInitializer {
 		// Fabric already runs play payload handlers on the server thread.
 		ServerPlayNetworking.registerGlobalReceiver(CraftRequestPayload.TYPE,
 				(payload, context) -> CraftRequestHandler.handle(context.player(), payload.recipeId()));
+		ServerTabSync.register();
 		LOGGER.info("Console Crafting loaded");
 	}
 
