@@ -18,6 +18,8 @@ On Windows use `.\gradlew.bat` in PowerShell, or `./gradlew` in Git Bash.
 - Dev server: `./gradlew runServer` (stops until the user accepts the Minecraft EULA in `run/eula.txt`)
 - Deploy to the user's Prism test instance: `.\scripts\deploy.ps1` (see `docs/deploy.md`; both are gitignored, so they exist only on the user's machine)
 
+`runClient` and `runServer` share the `run/` folder, and so the same `config/consolecrafting/tabs/` files. To tell a player's tabs from the server's, give one of them its own folder with a Loom run config that sets `runDir`.
+
 No linter is configured.
 
 ## Code layout and build
@@ -75,7 +77,8 @@ The screen is in `src/client`: `CraftingScreenSwap` replaces the vanilla craftin
 
 - It runs the same `CraftPlanner` as the server to grey things out, but only as a prediction. It never changes the inventory itself.
 - It must fit 320x240, Minecraft's smallest scaled window.
-- A refusal covers the tab's name for a few seconds, or goes to the action bar if the screen is closed. It is skipped when the craft button already gives the same reason, which happens whenever Enter is held until the ingredients run out.
+- A refusal covers the tab's name for a few seconds, or goes to the action bar if the screen is closed or closes meanwhile, as it does when the table is broken. It is skipped when the client already predicts the same reason for the recipe it last asked for, which happens whenever Enter is held until the ingredients run out.
+- A `/reload` replaces the tabs while the screen is open. The selected recipe must stay selected (`TabSelection.restore`), or a held Enter would craft something else.
 - When something else closes the screen, such as a nether portal, `CraftingScreenSwap` must tell the server. Vanilla does that only for its own container screens.
 - The "Regular grid" button must stay: special recipes (fireworks, dyed armor, map copying, repairs) can only be crafted there.
 

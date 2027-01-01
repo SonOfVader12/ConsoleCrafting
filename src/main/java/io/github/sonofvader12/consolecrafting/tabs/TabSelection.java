@@ -2,6 +2,7 @@ package io.github.sonofvader12.consolecrafting.tabs;
 
 import java.util.List;
 import java.util.function.Predicate;
+import net.minecraft.resources.ResourceLocation;
 
 /** Which tab, slot and variant are selected, and which part of each row is scrolled into view. */
 public final class TabSelection {
@@ -45,6 +46,40 @@ public final class TabSelection {
 				return;
 			}
 		}
+	}
+
+	/**
+	 * Goes to the recipe that was selected in an earlier set of tabs, so that a change of tabs does not put another
+	 * recipe under the player's craft key. Prefers the same tab, and stays where it is if no tab has the recipe.
+	 */
+	public void restore(TabSelection earlier) {
+		selectTab(earlier.tab().id());
+		ResourceLocation recipe = earlier.variant().recipeId();
+		if (selectInTab(recipe)) {
+			return;
+		}
+		int fallback = tab;
+		for (int index = 0; index < tabs.size(); index++) {
+			selectTab(index);
+			if (selectInTab(recipe)) {
+				return;
+			}
+		}
+		selectTab(fallback);
+	}
+
+	private boolean selectInTab(ResourceLocation recipe) {
+		for (int index = 0; index < slots().size(); index++) {
+			List<ResolvedTabs.Variant> options = slots().get(index).variants();
+			for (int variant = 0; variant < options.size(); variant++) {
+				if (options.get(variant).recipeId().equals(recipe)) {
+					selectSlot(index);
+					variants[index] = variant;
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	public void moveTab(int by) {

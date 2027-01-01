@@ -72,6 +72,29 @@ class TabSelectionTest {
 	}
 
 	@Test
+	void newTabsKeepTheSelectedRecipe() {
+		TabSelection earlier = select(Set.of(), tab("a", 1), tab("b", 1, 1, 1, 1, 3));
+		earlier.selectTab("b");
+		earlier.selectSlot(4);
+		earlier.moveVariant(2);
+
+		TabSelection reordered = select(Set.of("b/4/0"), tab("new", 1), tab("b", 1, 1, 1, 1, 3), tab("a", 1));
+		reordered.restore(earlier);
+		assertEquals("b/4/2", selected(reordered));
+		assertEquals(2, reordered.firstSlot());
+
+		ResolvedTabs.Tab moved = new ResolvedTabs.Tab("other", "other", null, true, tab("b", 1, 1, 1, 1, 3).slots());
+		TabSelection elsewhere = select(Set.of(), tab("a", 1), tab("b", 1), moved);
+		elsewhere.restore(earlier);
+		assertEquals("other", elsewhere.tab().id());
+		assertEquals("b/4/2", selected(elsewhere));
+
+		TabSelection gone = select(Set.of(), tab("a", 1), tab("b", 1));
+		gone.restore(earlier);
+		assertEquals("b/0/0", selected(gone));
+	}
+
+	@Test
 	void refusesAnEmptyLayout() {
 		assertThrows(IllegalArgumentException.class, () -> select(Set.of()));
 	}

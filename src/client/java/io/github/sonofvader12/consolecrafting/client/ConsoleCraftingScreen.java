@@ -93,6 +93,8 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	private int left;
 	private int top;
 
+	/** What the server was last asked for, which may no longer be selected when its answer arrives. */
+	private ResolvedTabs.Variant requested;
 	private Component message = Component.empty();
 	private long messageUntil;
 
@@ -190,12 +192,17 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		refresh();
 		// Holding Enter always asks a few times too often, because the last crafts are not back yet when the
 		// ingredients run out. The craft button explains that already, so a message would only be noise.
-		if (reason.isPresent() && reason.get() == status(selection.variant())) {
+		if (reason.isPresent() && reason.get() == status(requested != null ? requested : selection.variant())) {
 			return;
 		}
 		message = text;
 		messageUntil = Util.getMillis() + MESSAGE_MILLIS;
 		minecraft.getNarrator().sayNow(text);
+	}
+
+	/** The refusal on show, if any. */
+	Optional<Component> currentMessage() {
+		return Util.getMillis() < messageUntil ? Optional.of(message) : Optional.empty();
 	}
 
 	/** Follows changes to the inventory and tabs, which the server can make at any time. */
@@ -215,8 +222,13 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 			}
 			knownTabs = tabs;
 			statuses.clear();
+			TabSelection earlier = selection;
 			selection = new TabSelection(tabs, VISIBLE_TABS, VISIBLE_SLOTS, this::isCraftable);
 			selection.selectTab(lastTab);
+			if (earlier != null) {
+				// The server reloaded while the screen is open, perhaps while the player is holding Enter.
+				selection.restore(earlier);
+			}
 		}
 		if (inventoryChanged || tabsChanged || ingredients.isEmpty()) {
 			showSelected();
@@ -267,6 +279,7 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 
 	private void requestCraft() {
 		if (isCraftable(selection.variant())) {
+			requested = selection.variant();
 			CraftRequestSender.requestCraft(selection.variant().recipeId());
 		}
 	}
@@ -448,7 +461,7 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 
 	/** Covers the tab's name. Text too long for one line grows upwards over the tabs, never down over the recipes. */
 	private void drawMessage(GuiGraphics graphics) {
-		if (Util.getMillis() >= messageUntil) {
+		if (currentMessage().isEmpty()) {
 			return;
 		}
 		List<FormattedCharSequence> lines = font.split(message, WIDTH - 16);

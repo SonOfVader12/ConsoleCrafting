@@ -43,7 +43,12 @@ public final class CraftingScreenSwap {
 		Minecraft minecraft = Minecraft.getInstance();
 		ConsoleCraftingScreen crafting = minecraft.screen instanceof SettingsScreen settings ? settings.craftingScreen()
 				: minecraft.screen instanceof ConsoleCraftingScreen screen ? screen : null;
-		if (crafting != null && minecraft.player != null && minecraft.player.containerMenu == crafting.getMenu()) {
+		if (crafting == null || minecraft.player == null) {
+			return;
+		}
+		// A table that is broken mid-craft refuses the craft and closes the screen in the same moment.
+		crafting.currentMessage().ifPresent(message -> minecraft.player.displayClientMessage(message, true));
+		if (minecraft.player.containerMenu == crafting.getMenu()) {
 			minecraft.player.closeContainer();
 		}
 	}
