@@ -59,4 +59,28 @@ public class EveryRecipeGameTest implements FabricGameTest {
 		helper.assertTrue(failures.isEmpty(), failures.size() + " recipes cannot be crafted, see the log: " + failures);
 		helper.succeed();
 	}
+
+	/** Otherwise something a player just made would be refused as an ingredient, as if it held a player's belongings. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void noRecipeMakesAProtectedIngredient(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		List<RecipeHolder<CraftingRecipe>> crafting = level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING);
+		int withData = 0;
+		List<String> affected = new ArrayList<>();
+		for (RecipeHolder<?> maker : level.getRecipeManager().getRecipes()) {
+			ItemStack made = maker.value().getResultItem(level.registryAccess());
+			if (made.isEmpty() || made.getComponentsPatch().isEmpty()) {
+				continue;
+			}
+			withData++;
+			for (RecipeHolder<CraftingRecipe> user : crafting) {
+				if (CraftPlanner.preview(user.value(), List.of(made)).stream().anyMatch(cell -> !cell.kept().isEmpty())) {
+					affected.add(maker.id() + " -> " + user.id() + " " + made.getComponentsPatch());
+				}
+			}
+		}
+		ConsoleCrafting.LOGGER.info("Recipes whose result carries data: {}, protected from use in another recipe: {}", withData, affected);
+		helper.assertTrue(affected.isEmpty(), "these results are never used by the recipes that need them: " + affected);
+		helper.succeed();
+	}
 }

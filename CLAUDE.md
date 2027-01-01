@@ -58,8 +58,15 @@ The server decides every craft. The client sends only a recipe ID, and the serve
 The server side exists in `src/main/.../craft/`: `CraftRequestHandler` does the player and menu checks and side effects, and `CraftPlanner` computes the whole craft before anything changes, with no player or network code so it can be unit tested. Behaviors to keep:
 
 - Ingredients come from the main inventory and hotbar only. Damaged, enchanted, named or filled items are never used.
+- "Filled" includes any data from another mod that differs from the item's default (`IngredientMatcher.isUsable`), because this mod cannot tell a backpack's contents from anything else. `noRecipeMakesAProtectedIngredient` checks that no loaded recipe needs an item that this rule refuses.
 - If the result does not fit, nothing changes. Leftovers that do not fit are dropped at the player.
 - Do not use `Inventory.add` for results: it silently deletes overflow for creative players.
+
+Requests arrive in `network/CraftRequestReceiver`, which applies `CraftLimits` before any recipe is looked up and sends a `CraftRefusedPayload` when a craft is refused. Behaviors to keep:
+
+- The request limit (40 a second, 200 at once) must stay above holding Enter, which crafts about 30 times a second, and must use real time rather than ticks, so that server lag does not reject normal play.
+- Refusals are logged and sent at most about once a second per player, so a flood of requests cannot cause a flood of replies.
+- The refusal carries only the position of a `CraftStatus`. Add new values at the end, each with a `consolecrafting.refused.*` message.
 
 The tab side exists in `src/main/.../tabs/`, with no networking or client classes so it can be unit tested: `TabFolder` and `TabParser` read files, `TabLayout` merges by ID, `TabResolver` turns a layout plus recipes into `ResolvedTabs`. `ServerTabSync` sends the layout on join and after `/reload`. `ClientTabs.current()` is what the screen should read. A mixin tells it when recipes arrive, because Fabric API has no event for that in 1.21.1.
 
@@ -67,6 +74,8 @@ The screen is in `src/client`: `CraftingScreenSwap` replaces the vanilla craftin
 
 - It runs the same `CraftPlanner` as the server to grey things out, but only as a prediction. It never changes the inventory itself.
 - It must fit 320x240, Minecraft's smallest scaled window.
+- A refusal covers the tab's name for a few seconds, or goes to the action bar if the screen is closed. It is skipped when the craft button already gives the same reason, which happens whenever Enter is held until the ingredients run out.
+- When something else closes the screen, such as a nether portal, `CraftingScreenSwap` must tell the server. Vanilla does that only for its own container screens.
 - The "Regular grid" button must stay: special recipes (fireworks, dyed armor, map copying, repairs) can only be crafted there.
 
 The settings are in `src/main/.../settings/`: `Settings` reads and writes `config/consolecrafting/settings.json`. It sits in common code only so that it can be unit tested; only the client may use it, through `ConsoleCraftingClient.settings()`. `SettingsScreen` opens from a button on the console screen, a key that is unbound by default (`SettingsKey`), and Mod Menu. Behaviors to keep:
@@ -75,7 +84,7 @@ The settings are in `src/main/.../settings/`: `Settings` reads and writes `confi
 - A settings file that cannot be read gives the defaults and a log warning, and is not overwritten until the player changes a setting.
 - Opening the settings over a crafting table keeps the table open on the server. `CraftingScreenSwap.returnTo` checks that it is still open before showing it again, as the console screen or as the vanilla grid.
 
-Known gaps: rejection reasons only reach the server debug log, there is no request rate limit, and modded containers that store contents in their own component are not recognized as filled.
+Known gaps: a mod that keeps an item's contents on the server and nothing on the item itself cannot be detected, so such a container can be used up while full. Decorations such as armor trims, dyes, banner patterns and lore do not protect an item, and neither does being a filled map.
 
 ## Tab configuration
 

@@ -17,8 +17,12 @@ public final class CraftingScreenSwap {
 
 	/** Called by a mixin for every screen about to open. */
 	public static Screen replace(Screen opening) {
+		if (opening == null) {
+			closeTableWithScreen();
+			return null;
+		}
 		// Only the exact vanilla class: another mod's subclass is that mod's own screen.
-		if (keepVanilla || opening == null || opening.getClass() != CraftingScreen.class) {
+		if (keepVanilla || opening.getClass() != CraftingScreen.class) {
 			return opening;
 		}
 		if (!ConsoleCraftingClient.settings().enabled()) {
@@ -29,6 +33,19 @@ public final class CraftingScreenSwap {
 			return opening;
 		}
 		return new ConsoleCraftingScreen(((CraftingScreen) opening).getMenu(), opening.getTitle());
+	}
+
+	/**
+	 * Walking into a nether portal closes the open screen, but vanilla tells the server only about its own container
+	 * screens. Without this the table would stay open there. A normal close has already left the menu by now.
+	 */
+	private static void closeTableWithScreen() {
+		Minecraft minecraft = Minecraft.getInstance();
+		ConsoleCraftingScreen crafting = minecraft.screen instanceof SettingsScreen settings ? settings.craftingScreen()
+				: minecraft.screen instanceof ConsoleCraftingScreen screen ? screen : null;
+		if (crafting != null && minecraft.player != null && minecraft.player.containerMenu == crafting.getMenu()) {
+			minecraft.player.closeContainer();
+		}
 	}
 
 	/** Back from the settings, where the player may have switched the console screen off. */

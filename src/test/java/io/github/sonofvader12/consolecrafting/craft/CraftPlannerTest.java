@@ -3,25 +3,36 @@ package io.github.sonofvader12.consolecrafting.craft;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mojang.serialization.Codec;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.server.network.Filterable;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.component.ChargedProjectiles;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.component.LodestoneTracker;
+import net.minecraft.world.item.component.WritableBookContent;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -33,6 +44,7 @@ import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.PotDecorations;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -242,7 +254,46 @@ class CraftPlannerTest {
 		ItemStack filledBox = stack(Items.SHULKER_BOX, 1);
 		filledBox.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(stack(Items.DIAMOND, 5))));
 
-		return List.of(damaged, enchanted, book, named(stack(Items.BOW, 1)), filledBox);
+		ItemStack loaded = with(Items.CROSSBOW, DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.of(stack(Items.ARROW, 1)));
+		ItemStack pot = with(Items.DECORATED_POT, DataComponents.POT_DECORATIONS,
+				new PotDecorations(Items.BRICK, Items.ANGLER_POTTERY_SHERD, Items.BRICK, Items.BRICK));
+		ItemStack draft = with(Items.WRITABLE_BOOK, DataComponents.WRITABLE_BOOK_CONTENT,
+				new WritableBookContent(List.of(Filterable.passThrough("Diary"))));
+		ItemStack lodestone = with(Items.COMPASS, DataComponents.LODESTONE_TRACKER, new LodestoneTracker(Optional.empty(), true));
+
+		return List.of(damaged, enchanted, book, named(stack(Items.BOW, 1)), filledBox, loaded, pot, draft, lodestone,
+				with(Items.STICK, DataComponents.CUSTOM_DATA, data()),
+				with(Items.ARMOR_STAND, DataComponents.ENTITY_DATA, data()),
+				with(Items.AXOLOTL_BUCKET, DataComponents.BUCKET_ENTITY_DATA, data()),
+				// Not in the registry, so its owner is unknown. CraftRequestGameTest covers a registered modded one.
+				with(Items.CHEST, DataComponentType.<String>builder().persistent(Codec.STRING).build(), "contents"));
+	}
+
+	/** Having the component is not enough: it must hold something that a new item would not. */
+	@Test
+	void emptyOrDefaultDataIsNotProtected() {
+		ItemStack plainPot = with(Items.DECORATED_POT, DataComponents.POT_DECORATIONS,
+				new PotDecorations(Items.BRICK, Items.BRICK, Items.BRICK, Items.BRICK));
+		for (ItemStack ordinary : List.of(plainPot, stack(Items.CROSSBOW, 1), stack(Items.WRITABLE_BOOK, 1), stack(Items.AXOLOTL_BUCKET, 1),
+				with(Items.STICK, DataComponents.CUSTOM_DATA, CustomData.EMPTY),
+				with(Items.STICK, DataComponents.RARITY, Rarity.EPIC),
+				with(Items.LEATHER_BOOTS, DataComponents.DYED_COLOR, new DyedItemColor(0xFF0000, true)))) {
+			List<ItemStack> slots = inventory(ordinary);
+			assertEquals(List.of(), craft(shapeless(new ItemStack(Items.DISPENSER), Ingredient.of(ordinary.getItem())), slots));
+			assertCounts(slots, Map.of(Items.DISPENSER, 1));
+		}
+	}
+
+	private static CustomData data() {
+		CompoundTag tag = new CompoundTag();
+		tag.putInt("Variant", 4);
+		return CustomData.of(tag);
+	}
+
+	private static <T> ItemStack with(Item item, DataComponentType<T> type, T value) {
+		ItemStack stack = stack(item, 1);
+		stack.set(type, value);
+		return stack;
 	}
 
 	@Test
@@ -304,6 +355,19 @@ class CraftPlannerTest {
 		assertEquals(List.of(Items.BIRCH_PLANKS, Items.OAK_PLANKS, Items.AIR),
 				CraftPlanner.preview(recipe, slots).stream().map(cell -> cell.supplied().getItem()).toList());
 		assertCounts(slots, Map.of(Items.OAK_PLANKS, 1, Items.BIRCH_PLANKS, 1));
+	}
+
+	@Test
+	void previewTellsProtectedFromMissing() {
+		Ingredient stick = Ingredient.of(Items.STICK);
+		CraftingRecipe recipe = shapeless(new ItemStack(Items.BARREL), stick, stick, Ingredient.of(Items.STRING));
+		List<ItemStack> slots = inventory(named(stack(Items.STICK, 5)), stack(Items.STICK, 1));
+
+		List<CraftPlanner.Cell> cells = CraftPlanner.preview(recipe, slots);
+
+		assertEquals(List.of(Items.STICK, Items.AIR, Items.AIR), cells.stream().map(cell -> cell.supplied().getItem()).toList());
+		assertEquals(List.of(Items.AIR, Items.STICK, Items.AIR), cells.stream().map(cell -> cell.kept().getItem()).toList());
+		assertTrue(ItemStack.matches(named(stack(Items.STICK, 1)), cells.get(1).kept()));
 	}
 
 	private static CraftingRecipe sticks() {

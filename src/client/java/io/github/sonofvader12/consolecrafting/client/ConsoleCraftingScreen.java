@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
@@ -22,6 +23,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -65,6 +67,12 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	private static final int MISSING_IN_FRONT = 0x60FF8080;
 	private static final int INGREDIENT_CYCLE_MILLIS = 1000;
 
+	private static final int MESSAGE_MILLIS = 4000;
+	private static final int MESSAGE_MAX_LINES = 3;
+	private static final int MESSAGE_BOTTOM = 18;
+	private static final int MESSAGE_COLOR = 0xFFFF9090;
+	private static final int MESSAGE_BACKGROUND = 0xFF200000;
+
 	private static String lastTab = "";
 
 	private final CraftingMenu menu;
@@ -77,8 +85,12 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	private int left;
 	private int top;
 
+	private Component message = Component.empty();
+	private long messageUntil;
+
 	private ItemStack hovered = ItemStack.EMPTY;
-	private boolean hoveredMissing;
+	/** Extra tooltip lines about the hovered ingredient. */
+	private List<Component> hoveredProblem = List.of();
 
 	ConsoleCraftingScreen(CraftingMenu menu, Component title) {
 		super(title);
@@ -119,6 +131,19 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 			return;
 		}
 		refresh();
+	}
+
+	/** @param reason empty if only the server's version of the mod knows it */
+	void showRefusal(Optional<CraftStatus> reason, Component text) {
+		refresh();
+		// Holding Enter always asks a few times too often, because the last crafts are not back yet when the
+		// ingredients run out. The craft button explains that already, so a message would only be noise.
+		if (reason.isPresent() && reason.get() == status(selection.variant())) {
+			return;
+		}
+		message = text;
+		messageUntil = Util.getMillis() + MESSAGE_MILLIS;
+		minecraft.getNarrator().sayNow(text);
 	}
 
 	/** Follows changes to the inventory and tabs, which the server can make at any time. */
@@ -351,23 +376,42 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		super.render(graphics, mouseX, mouseY, partialTick);
 		hovered = ItemStack.EMPTY;
-		hoveredMissing = false;
+		hoveredProblem = List.of();
 
 		drawHeader(graphics);
 		drawRow(graphics, mouseX, mouseY);
 		drawIngredients(graphics, mouseX, mouseY);
 		drawInventory(graphics, mouseX, mouseY);
+		drawMessage(graphics);
 
 		int tab = tabAt(mouseX, mouseY);
 		if (tab >= 0) {
 			graphics.renderTooltip(font, Component.literal(selection.tabs().get(tab).name()), mouseX, mouseY);
 		} else if (!hovered.isEmpty()) {
 			List<Component> lines = new ArrayList<>(getTooltipFromItem(minecraft, hovered));
-			if (hoveredMissing) {
-				lines.add(1, Component.translatable("consolecrafting.screen.missing").withStyle(ChatFormatting.RED));
-			}
+			lines.addAll(1, hoveredProblem);
 			graphics.renderTooltip(font, lines, hovered.getTooltipImage(), mouseX, mouseY);
 		}
+	}
+
+	/** Covers the tab's name. Text too long for one line grows upwards over the tabs, never down over the recipes. */
+	private void drawMessage(GuiGraphics graphics) {
+		if (Util.getMillis() >= messageUntil) {
+			return;
+		}
+		List<FormattedCharSequence> lines = font.split(message, WIDTH - 16);
+		lines = lines.subList(0, Math.min(lines.size(), MESSAGE_MAX_LINES));
+		int bottom = top + MESSAGE_BOTTOM;
+		int y = bottom - 2 - lines.size() * font.lineHeight;
+		graphics.pose().pushPose();
+		// Above the tab icons, below tooltips.
+		graphics.pose().translate(0, 0, 300);
+		graphics.fill(left + 4, y - 3, left + WIDTH - 4, bottom, MESSAGE_BACKGROUND);
+		for (FormattedCharSequence line : lines) {
+			graphics.drawCenteredString(font, line, left + WIDTH / 2, y, MESSAGE_COLOR);
+			y += font.lineHeight;
+		}
+		graphics.pose().popPose();
 	}
 
 	private int lastVisibleTab() {
@@ -458,7 +502,7 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 			int x = left + GRID_X + cell.position() % 3 * SLOT_SIZE;
 			int y = top + GRID_Y + cell.position() / 3 * SLOT_SIZE;
 			boolean missing = cell.supplied().isEmpty();
-			ItemStack shown = missing ? exampleOf(cell) : cell.supplied();
+			ItemStack shown = !missing ? cell.supplied() : cell.kept().isEmpty() ? exampleOf(cell) : cell.kept();
 			if (missing) {
 				graphics.fill(x + 1, y + 1, x + 17, y + 17, MISSING_BEHIND);
 			}
@@ -468,7 +512,7 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 			}
 			if (isOver(x, y, mouseX, mouseY)) {
 				hovered = shown;
-				hoveredMissing = missing;
+				hoveredProblem = problemWith(cell);
 			}
 		}
 
@@ -481,6 +525,17 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		if (isOver(resultX + 4, resultY + 4, mouseX, mouseY)) {
 			hovered = result;
 		}
+	}
+
+	private static List<Component> problemWith(CraftPlanner.Cell cell) {
+		if (!cell.supplied().isEmpty()) {
+			return List.of();
+		}
+		return cell.kept().isEmpty() ? List.of(problemLine("missing")) : List.of(problemLine("kept"), problemLine("kept.reason"));
+	}
+
+	private static Component problemLine(String key) {
+		return Component.translatable("consolecrafting.screen." + key).withStyle(ChatFormatting.RED);
 	}
 
 	private String shorten(String text, int maxWidth) {

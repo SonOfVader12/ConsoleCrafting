@@ -1,6 +1,5 @@
 package io.github.sonofvader12.consolecrafting.craft;
 
-import io.github.sonofvader12.consolecrafting.ConsoleCrafting;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -20,14 +19,6 @@ public final class CraftRequestHandler {
 	/** Must run on the server thread. Performs at most one craft. */
 	public static CraftStatus handle(ServerPlayer player, ResourceLocation recipeId) {
 		player.resetLastActionTime();
-		CraftStatus status = tryCraft(player, recipeId);
-		if (status != CraftStatus.CRAFTED) {
-			ConsoleCrafting.LOGGER.debug("Rejected craft of {} by {}: {}", recipeId, player.getScoreboardName(), status);
-		}
-		return status;
-	}
-
-	private static CraftStatus tryCraft(ServerPlayer player, ResourceLocation recipeId) {
 		if (!player.isAlive() || player.isSpectator()) {
 			return CraftStatus.PLAYER_CANNOT_CRAFT;
 		}

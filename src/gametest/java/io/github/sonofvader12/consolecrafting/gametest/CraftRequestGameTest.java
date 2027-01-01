@@ -1,6 +1,8 @@
 package io.github.sonofvader12.consolecrafting.gametest;
 
 import com.mojang.authlib.GameProfile;
+import io.github.sonofvader12.consolecrafting.craft.CraftPlanner;
+import io.github.sonofvader12.consolecrafting.craft.CraftStatus;
 import io.github.sonofvader12.consolecrafting.network.CraftRequestPayload;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.HashMap;
@@ -10,6 +12,8 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
@@ -25,6 +29,11 @@ import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -192,6 +201,73 @@ public class CraftRequestGameTest implements FabricGameTest {
 				assertSame(helper, Map.of(Items.GLASS_BOTTLE, 4), count(takeDrops(helper, player)), "dropped items");
 			});
 		}
+		helper.succeed();
+	}
+
+	/** The limits are CraftLimits.REQUEST_BURST and REQUESTS_PER_SECOND, far below what a flood asks for. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void floodCraftsNoMoreThanAllowedAndLosesNothing(GameTestHelper helper) {
+		atTable(helper, player -> {
+			for (int slot = 0; slot < 20; slot++) {
+				give(player, slot, Items.OAK_PLANKS, 64);
+			}
+			long start = System.nanoTime();
+			for (int i = 0; i < 5000; i++) {
+				request(player, STICK);
+			}
+			double seconds = (System.nanoTime() - start) / 1e9;
+
+			Map<Item, Integer> after = count(player.getInventory().items);
+			int crafts = after.getOrDefault(Items.STICK, 0) / 4;
+			helper.assertTrue(crafts >= 200 && crafts <= 201 + 40 * seconds, crafts + " crafts in " + seconds + " seconds");
+			assertSame(helper, Map.of(Items.OAK_PLANKS, 20 * 64 - 2 * crafts, Items.STICK, 4 * crafts), after, "main inventory");
+			assertSame(helper, Map.of(), count(takeDrops(helper, player)), "dropped items");
+		});
+		helper.succeed();
+	}
+
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void containersWithContentsAreNeverConsumed(GameTestHelper helper) {
+		atTable(helper, player -> {
+			ItemStack moddedChest = new ItemStack(Items.CHEST);
+			moddedChest.set(ModdedTestItems.CONTENTS, "64 diamonds");
+			ItemStack filledChest = new ItemStack(Items.CHEST);
+			filledChest.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIAMOND, 64))));
+			player.getInventory().items.set(0, moddedChest.copy());
+			player.getInventory().items.set(1, filledChest.copy());
+			give(player, 2, Items.IRON_INGOT, 20);
+
+			ResourceLocation hopper = ResourceLocation.withDefaultNamespace("hopper");
+			request(player, hopper);
+			assertItems(helper, player, Map.of(Items.CHEST, 2, Items.IRON_INGOT, 20));
+
+			give(player, 3, Items.CHEST, 1);
+			request(player, hopper);
+			request(player, hopper);
+			assertItems(helper, player, Map.of(Items.CHEST, 2, Items.IRON_INGOT, 15, Items.HOPPER, 1));
+			helper.assertTrue(ItemStack.matches(moddedChest, player.getInventory().items.get(0)), "modded chest should be untouched");
+			helper.assertTrue(ItemStack.matches(filledChest, player.getInventory().items.get(1)), "filled chest should be untouched");
+		});
+		helper.succeed();
+	}
+
+	/** An item that always has a modded component is usable until that component changes. */
+	@GameTest(template = EMPTY_STRUCTURE)
+	public void moddedDataCountsOnlyWhenItDiffersFromTheDefault(GameTestHelper helper) {
+		ItemStack fresh = new ItemStack(ModdedTestItems.BACKPACK);
+		ItemStack filled = fresh.copy();
+		filled.set(ModdedTestItems.CONTENTS, "64 diamonds");
+		ItemStack emptiedAgain = filled.copy();
+		emptiedAgain.set(ModdedTestItems.CONTENTS, "");
+		ItemStack removed = fresh.copy();
+		removed.remove(ModdedTestItems.CONTENTS);
+
+		CraftingRecipe recipe = new ShapelessRecipe("", CraftingBookCategory.MISC, new ItemStack(Items.LEATHER),
+				NonNullList.of(Ingredient.EMPTY, Ingredient.of(ModdedTestItems.BACKPACK)));
+		Map.of(fresh, CraftStatus.CRAFTED, emptiedAgain, CraftStatus.CRAFTED,
+				filled, CraftStatus.MISSING_INGREDIENTS, removed, CraftStatus.MISSING_INGREDIENTS).forEach((stack, expected) ->
+				assertSame(helper, expected, CraftPlanner.plan(recipe, NonNullList.of(ItemStack.EMPTY, stack), helper.getLevel(),
+						helper.getLevel().registryAccess()).status(), stack.getComponentsPatch().toString()));
 		helper.succeed();
 	}
 

@@ -16,6 +16,7 @@ public class ConsoleCraftingClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		settings = Settings.load(FabricLoader.getInstance().getConfigDir().resolve(ConsoleCrafting.MOD_ID).resolve("settings.json"));
 		ClientTabs.register();
+		CraftRefusalReceiver.register();
 		SettingsKey.register();
 		ConsoleCrafting.LOGGER.info("Console Crafting client loaded");
 	}

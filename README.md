@@ -8,7 +8,8 @@ A Fabric mod for Minecraft Java 1.21.1 that replaces the crafting table screen w
 - Variants such as wood types and colors share one slot that you scroll through.
 - Built-in tabs for vanilla and [Cobblemon](https://modrinth.com/mod/cobblemon) items. Cobblemon is optional.
 - Recipes from other mods get a tab named after their mod automatically.
-- The server checks and performs every craft.
+- The server checks and performs every craft, and tells you why if it refuses one.
+- Items that are damaged, named, enchanted or hold something are never used up, including backpacks and other items with data from other mods. Use the regular grid if you do want to craft with one. The exception is a mod that stores an item's contents only on the server: this mod cannot see those.
 - A "Regular grid" button opens the normal crafting grid, for recipes without a fixed result such as fireworks and repairs.
 - A settings menu can switch the console screen off, which brings back the regular crafting table screen.
 

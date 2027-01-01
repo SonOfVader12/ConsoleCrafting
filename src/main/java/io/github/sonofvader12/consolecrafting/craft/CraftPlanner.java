@@ -28,9 +28,10 @@ public final class CraftPlanner {
 	 * One filled cell of the 3x3 grid, for display.
 	 *
 	 * @param position index into the 3x3 grid, row by row
-	 * @param supplied the item that would be used, or empty if the player lacks it
+	 * @param supplied the item that would be used, or empty if there is none to use
+	 * @param kept     if nothing is supplied, a matching item the player has but that is never used, such as a named one
 	 */
-	public record Cell(int position, Ingredient ingredient, ItemStack supplied) {
+	public record Cell(int position, Ingredient ingredient, ItemStack supplied, ItemStack kept) {
 	}
 
 	/** Where a recipe's ingredients go, using only as much of the grid as it needs. */
@@ -79,8 +80,11 @@ public final class CraftPlanner {
 		List<Cell> cells = new ArrayList<>();
 		for (int i = 0; i < slotFor.length; i++) {
 			int position = layout.neededAt().get(i);
-			cells.add(new Cell(position / layout.width() * GRID_SIZE + position % layout.width(), layout.needed().get(i),
-					slotFor[i] == IngredientMatcher.UNASSIGNED ? ItemStack.EMPTY : slots.get(slotFor[i]).copyWithCount(1)));
+			Ingredient ingredient = layout.needed().get(i);
+			boolean missing = slotFor[i] == IngredientMatcher.UNASSIGNED;
+			cells.add(new Cell(position / layout.width() * GRID_SIZE + position % layout.width(), ingredient,
+					missing ? ItemStack.EMPTY : slots.get(slotFor[i]).copyWithCount(1),
+					missing ? IngredientMatcher.findProtected(ingredient, slots).copyWithCount(1) : ItemStack.EMPTY));
 		}
 		return cells;
 	}
