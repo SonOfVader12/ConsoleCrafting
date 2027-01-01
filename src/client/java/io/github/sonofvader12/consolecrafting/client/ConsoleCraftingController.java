@@ -15,6 +15,7 @@ import java.util.function.Supplier;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.navigation.ScreenDirection;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.network.chat.Component;
@@ -25,11 +26,14 @@ import net.minecraft.network.chat.Component;
  */
 final class ConsoleCraftingController extends ScreenProcessor<ConsoleCraftingScreen> {
 	private static final int HINT_COLOR = 0xFFFFFFFF;
+	/** Stands for the craft button among the held keys, where no real key is negative. */
+	private static final int CRAFT_BUTTON = -100;
 
 	/** About seven crafts a second while held, far below the server's limit. */
 	private final HoldRepeatHelper craftRepeat = createHoldRepeatHelper();
-	private boolean holdingCraft;
 	private boolean justSwitchedInput;
+	/** Controlify's on-screen keyboard is a screen of its own, which was opened on top of this one. */
+	private boolean keyboardOpened;
 
 	ConsoleCraftingController(ConsoleCraftingScreen screen) {
 		super(screen);
@@ -37,6 +41,11 @@ final class ConsoleCraftingController extends ScreenProcessor<ConsoleCraftingScr
 
 	@Override
 	public void onControllerUpdate(ControllerEntity controller) {
+		if (keyboardOpened) {
+			// Updates go to the screen on top, so the keyboard has closed.
+			keyboardOpened = false;
+			screen.stopTyping();
+		}
 		super.onControllerUpdate(controller);
 		justSwitchedInput = false;
 	}
@@ -51,6 +60,7 @@ final class ConsoleCraftingController extends ScreenProcessor<ConsoleCraftingScr
 	protected Supplier<Boolean> createScreenNavigationFunc(ScreenDirection direction) {
 		return () -> {
 			int by = direction.isPositive() ? 1 : -1;
+			screen.stopTyping();
 			switch (direction) {
 				case LEFT, RIGHT -> screen.moveSlot(by);
 				case UP, DOWN -> screen.moveVariant(by);
@@ -64,11 +74,19 @@ final class ConsoleCraftingController extends ScreenProcessor<ConsoleCraftingScr
 	protected void handleButtons(ControllerEntity controller) {
 		InputBinding craft = ControlifyBindings.GUI_PRESS.on(controller);
 		boolean craftPressed = isPressed(craft);
-		holdingCraft = craftPressed || holdingCraft && craft.digitalNow();
+		if (craftPressed || !craft.digitalNow()) {
+			screen.heldKeys().release(CRAFT_BUTTON);
+		}
 		if (craftPressed) {
+			screen.heldKeys().press(CRAFT_BUTTON);
 			craftRepeat.reset();
 		}
-		if (craftPressed || holdingCraft && craftRepeat.canNavigate()) {
+		if (screen.isTyping()) {
+			// Controlify shows this button's icon in a text box, meaning that it opens the keyboard.
+			if (craftPressed && !openKeyboard(controller)) {
+				screen.stopTyping();
+			}
+		} else if (screen.heldKeys().counts(CRAFT_BUTTON) && (craftPressed || craftRepeat.canNavigate())) {
 			craftRepeat.onNavigate();
 			screen.requestCraftWithSound();
 		}
@@ -82,7 +100,25 @@ final class ConsoleCraftingController extends ScreenProcessor<ConsoleCraftingScr
 		} else if (isPressed(ControlifyBindings.GUI_ABSTRACT_ACTION_2.on(controller))) {
 			playClackSound();
 			screen.openRegularGrid();
+		} else if (isPressed(ControlifyBindings.GUI_ABSTRACT_ACTION_3.on(controller))) {
+			playClackSound();
+			screen.startTyping();
+			openKeyboard(controller);
 		}
+	}
+
+	/** @return false if the player has switched the on-screen keyboard off, and types on a real one */
+	private boolean openKeyboard(ControllerEntity controller) {
+		tryOpenKeyboard(controller, screen.searchBox());
+		return keyboardOpened;
+	}
+
+	/** Controlify calls this too, when its virtual mouse clicks the search box. */
+	@Override
+	public boolean tryOpenKeyboard(ControllerEntity controller, GuiEventListener listener) {
+		boolean handled = super.tryOpenKeyboard(controller, listener);
+		keyboardOpened = minecraft.screen != screen;
+		return handled;
 	}
 
 	/** Otherwise a button focused by a mouse click would take the craft button's presses. */
@@ -102,8 +138,12 @@ final class ConsoleCraftingController extends ScreenProcessor<ConsoleCraftingScr
 
 	@Override
 	public void onInputModeChanged(InputMode mode) {
-		screen.setFocused(null);
+		// The first key typed on a real keyboard also switches the input, and must still reach the search box.
+		if (!screen.isTyping()) {
+			screen.setFocused(null);
+		}
 		justSwitchedInput = true;
+		keyboardOpened = false;
 	}
 
 	// --- Hints ---
@@ -130,6 +170,7 @@ final class ConsoleCraftingController extends ScreenProcessor<ConsoleCraftingScr
 		}
 		drawHint(graphics, screen.previousTabHintArea(), ControlifyBindings.GUI_PREV_TAB.on(controller), Component.empty());
 		drawHint(graphics, screen.nextTabHintArea(), ControlifyBindings.GUI_NEXT_TAB.on(controller), Component.empty());
+		drawHint(graphics, screen.searchHintArea(), ControlifyBindings.GUI_ABSTRACT_ACTION_3.on(controller), Component.empty());
 		drawHint(graphics, screen.closeHintArea(), ControlifyBindings.GUI_BACK.on(controller),
 				Component.literal(" ").append(Component.translatable("consolecrafting.screen.hint.close")));
 	}

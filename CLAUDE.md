@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Milestones 2 to 6 are done: the server-checked craft request, tabs loaded from files and synced from the server, the console screen that shows them, a settings menu with an on/off switch, and controller support. Controller support was tested in the dev client with a real Xbox controller; other controllers and remapped buttons are untested. Milestone 7 is partly done: the install guide and release checklist are written, v0.1.0 is released on GitHub and the owner tested it in Prism, but no playtest with two players has been reported. EMI below is planned, not built. Cobblemon 1.8.4 loads in dev runs and game tests, and `EveryRecipeGameTest` checks that every loaded recipe with a fixed result can be crafted.
+Milestones 2 to 6 are done: the server-checked craft request, tabs loaded from files and synced from the server, the console screen that shows them, a search by name, a settings menu with an on/off switch, and controller support. Controller support was tested in the dev client with a real Xbox controller; other controllers and remapped buttons are untested. Milestone 7 is partly done: the install guide and release checklist are written, v0.1.0 is released on GitHub and the owner tested it in Prism, but no playtest with two players has been reported. EMI below is planned, not built. Cobblemon 1.8.4 loads in dev runs and game tests, and `EveryRecipeGameTest` checks that every loaded recipe with a fixed result can be crafted.
 
 ## Commands
 
@@ -64,7 +64,7 @@ A standalone Fabric mod for Minecraft 1.21.1 (the version Cobblemon targets) tha
 
 | Part | Side | Job |
 | --- | --- | --- |
-| Crafting screen | Client | Tabs, recipe row, variant scrolling, ingredient preview |
+| Crafting screen | Client | Tabs, search, recipe row, variant scrolling, ingredient preview |
 | Tab listings | Server default sent to client, client can override; both from JSON | Decide which recipes sit in which tab and group |
 | Craft request | Client to server | Send the chosen recipe ID |
 | Craft handler | Server | Check station and ingredients, consume them, give the result and any leftovers |
@@ -94,6 +94,19 @@ The screen is in `src/client`: `CraftingScreenSwap` replaces the vanilla craftin
 - A `/reload` replaces the tabs while the screen is open. The selected recipe must stay selected (`TabSelection.restore`), or a held Enter would craft something else.
 - When something else closes the screen, such as a nether portal, `CraftingScreenSwap` must tell the server. Vanilla does that only for its own container screens.
 - The "Regular grid" button must stay: special recipes (fireworks, dyed armor, map copying, repairs) can only be crafted there.
+- Another screen can lie on top of the console screen, such as Controlify's on-screen keyboard, and may put it back without `Minecraft.setScreen`. So never use `Minecraft.screen` to ask whether the table is open: `CraftingScreenSwap` tracks the console screen, and `openScreen()` answers that.
+
+Search is part of the same screen. `tabs/RecipeSearch` prepares the names and finds the slots, `TabSelection` shows them in place of the tab's row, and `tabs/HeldKeys` tells which held keys still count. All three sit in common code only so that they can be unit tested. Behaviors to keep:
+
+- While the search box has the focus, every key belongs to it. Otherwise all keys do what they do without a search.
+- A key or button held while its meaning changes does nothing more until it is released (`HeldKeys.spend`): the Enter that leaves the box must not craft, and the Esc that clears the search must not close the screen. The same happens when the selected recipe disappears under a held Enter.
+- `onClose()` leaves the search first and the table second, because Esc and Controlify's virtual mouse both end there. `close()` always leaves the table.
+- Without matches nothing is selected, so `TabSelection.variant()` can be empty.
+- The tab that the selected result lives in looks selected and is scrolled into view (`TabSelection.litTab`), so that search teaches the layout. A recipe in several places belongs to the first one in tab order, the same one `RecipeSearch` takes. Without matches no tab is lit.
+- Clearing the search while browsing the results goes to the selected one in its own tab (`goToResult`). Clearing it while typing, or without matches, returns to the tab, recipe and scrolling from before the search (`leaveSearch`). That place must survive any number of searches and lit tabs, so `tab()` keeps meaning the tab from before the search.
+- Changing the tab leaves the search. Next and previous count from the lit tab, or from the tab before the search if none is lit.
+- The search box must stay the same object when the widgets are rebuilt, because Controlify's keyboard holds on to it.
+- Names are prepared once per set of tabs and language, not for every letter.
 
 Controller input is in `ConsoleCraftingController`, a Controlify `ScreenProcessor` that `ControlifyIntegration` registers for the console screen. It calls the same package-private actions as the keyboard. Behaviors to keep:
 
@@ -101,7 +114,8 @@ Controller input is in `ConsoleCraftingController`, a Controlify `ScreenProcesso
 - The screen overrides `setInitialFocus` to do nothing. Otherwise Controlify or the keyboard would give a button the focus, which competes with the selected recipe.
 - Buttons act on the press, not on the release like most Controlify screens, so that a button held since before the screen opened does nothing. Holding A repeats about seven times a second.
 - The virtual mouse is off here unless the player turns it on, and then Controlify handles everything except changing tabs.
-- Hints for actions without a button of their own go beside the tabs (previous and next tab) and between the two bottom buttons (close). Controlify's icons are 16 pixels wide, so at 320x240 only 10 tabs fit between them. The same 10 show without a controller, so that the tabs do not move when the input changes.
+- The search button starts typing and opens Controlify's keyboard through `tryOpenKeyboard`. A player can switch that keyboard off in Controlify, and then types on a real one.
+- Hints for actions without a button of their own go beside the tabs (previous and next tab), beside the search box, and between the two bottom buttons (close). Controlify's icons are 16 pixels wide, so at 320x240 only 10 tabs fit between them. The same 10 show without a controller, so that the tabs do not move when the input changes.
 
 The settings are in `src/main/.../settings/`: `Settings` reads and writes `config/consolecrafting/settings.json`. It sits in common code only so that it can be unit tested; only the client may use it, through `ConsoleCraftingClient.settings()`. `SettingsScreen` opens from a button on the console screen, a key that is unbound by default (`SettingsKey`), and Mod Menu. Behaviors to keep:
 
@@ -148,4 +162,4 @@ Each tab is one JSON file in `config/consolecrafting/tabs/`; adding a tab must n
 6. Controller navigation (done)
 7. Package for friends: install guide (`docs/installing.md`) and release checklist (`docs/release-checklist.md`) (done); v0.1.0 released and tried in Prism (done); playtest with two players by following the checklist (to do)
 
-Stretch goals, in order: search, an in-game tab editor that saves to the same config files, EMI integration.
+Stretch goals, in order: search (done), an in-game tab editor that saves to the same config files, EMI integration.
