@@ -30,11 +30,11 @@ No linter is configured.
 
 ## What this is
 
-A standalone Fabric mod for Minecraft 1.21.1 (the version Cobblemon targets) that replaces the crafting table screen with a Legacy Console Edition-style one. It is for a Cobblemon server played with friends, which may later open to the public. The server and every player install it.
+A standalone Fabric mod for Minecraft 1.21.1 (the version Cobblemon targets) that replaces the crafting table screen with one inspired by Minecraft's console editions. It is for a Cobblemon server played with friends, which may later open to the public. The server and every player install it.
 
 ## Decided constraints
 
-- **Legacy4J is a behavior reference, never a dependency.** Its other features cause conflicts even when turned off. Write the screen from scratch: Legacy4J is LGPL-3.0 and this repo is Apache-2.0, so don't copy its code in without asking.
+- **Inspired by the console editions, written from scratch.** This repo is Apache-2.0, so don't copy code from other mods without asking.
 - **Version 1 covers crafting-table recipes only.** Inventory crafting, Cobblemon's campfire pot and brewing keep their own screens.
 - **Regular Java look.** Reuse vanilla textures.
 - **All supported recipes are visible from the start.** Uncraftable ones are greyed out with the needed ingredients shown, not hidden.
