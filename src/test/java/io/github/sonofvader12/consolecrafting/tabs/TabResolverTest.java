@@ -11,9 +11,11 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.HolderLookup;
@@ -109,6 +111,30 @@ class TabResolverTest {
 
 		assertEquals(List.of("a: minecraft:stick", "b: minecraft:stick"), describe(tabs));
 		assertEquals("2 configured tabs with 1 recipes, 0 automatic tabs with 0 recipes", tabs.summary());
+	}
+
+	@Test
+	void recipesOnlyInFavoritesKeepTheirPlaceInTheAutomaticTab() {
+		ResolvedTabs tabs = resolve(List.of(tab("my_favorites", 1, List.of("stick"), List.of("chest")), tab("t", 2, List.of("chest"))),
+				recipe("minecraft:stick", Items.STICK), recipe("minecraft:chest", Items.CHEST));
+
+		assertEquals(List.of("my_favorites: minecraft:stick | minecraft:chest", "t: minecraft:chest", "auto:minecraft: minecraft:stick"), describe(tabs));
+		assertEquals(ResourceLocation.parse("stick"), tabs.tabs().getFirst().slots().getFirst().variants().getFirst().itemId());
+	}
+
+	/** The editor counts slots as the crafting screen does, so the two must leave out the same ones. */
+	@Test
+	void draftsCountSlotsInTheSameWay() {
+		List<RecipeHolder<CraftingRecipe>> recipes = List.of(recipe("minecraft:stick", Items.STICK), recipe("a:chest", Items.CHEST), recipe("b:chest", Items.CHEST));
+		Set<ResourceLocation> craftable = TabResolver.craftableItems(recipes, RegistryAccess.EMPTY);
+		TabLayout layout = new TabLayout(List.of(tab("t", 1, List.of("absent:x"), List.of("diamond", "stick", "stick"), List.of(), List.of("torch"), List.of("chest"))));
+		TabDraft draft = new TabDraft(layout, TabFolder.read(Path.of("absent")), craftable::contains);
+
+		ResolvedTabs.Tab shown = TabResolver.resolve(draft.layout(), recipes, RegistryAccess.EMPTY, name -> name).tabs().getFirst();
+
+		assertEquals(Set.of(ResourceLocation.parse("stick"), ResourceLocation.parse("chest")), craftable);
+		assertEquals(shown.slots().stream().map(slot -> slot.variants().stream().map(ResolvedTabs.Variant::itemId).distinct().toList()).toList(),
+				draft.slots("t"));
 	}
 
 	/** Cobblemon is not loaded in unit tests, so its built-in tabs must disappear without trace. */

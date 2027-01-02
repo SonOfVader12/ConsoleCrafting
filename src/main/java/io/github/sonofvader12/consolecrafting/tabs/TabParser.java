@@ -16,22 +16,28 @@ import net.minecraft.resources.ResourceLocation;
 
 /** Reads the JSON of one tab. Does not check that the items exist, because their mod may not be installed. */
 public final class TabParser {
-	private static final TypeAdapter<JsonElement> JSON = new Gson().getAdapter(JsonElement.class);
+	static final TypeAdapter<JsonElement> JSON = new Gson().getAdapter(JsonElement.class);
 
 	private TabParser() {
 	}
 
 	/** @throws IllegalArgumentException with a reason fit for the log */
 	public static TabDefinition parse(String text) {
-		if (!(readJson(text) instanceof JsonObject json)) {
-			throw new IllegalArgumentException("the file must contain one JSON object");
-		}
+		JsonObject json = readObject(text);
 		return new TabDefinition(
 				string(field(json, "id"), "\"id\""),
 				string(field(json, "name"), "\"name\""),
 				itemId(field(json, "icon"), "\"icon\""),
 				integer(field(json, "order"), "\"order\""),
 				groups(field(json, "groups")));
+	}
+
+	/** @throws IllegalArgumentException with a reason fit for the log */
+	static JsonObject readObject(String text) {
+		if (readJson(text) instanceof JsonObject json) {
+			return json;
+		}
+		throw new IllegalArgumentException("the file must contain one JSON object");
 	}
 
 	private static JsonElement readJson(String text) {

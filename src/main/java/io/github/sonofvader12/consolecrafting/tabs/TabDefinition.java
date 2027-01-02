@@ -33,8 +33,13 @@ public record TabDefinition(String id, String name, ResourceLocation icon, int o
 		groups = groups.stream().map(List::copyOf).toList();
 	}
 
+	/** Whether a tab can hold this item. */
+	static boolean isShortEnough(ResourceLocation item) {
+		return item.toString().length() <= MAX_ITEM_ID_LENGTH;
+	}
+
 	private static void requireShortEnough(ResourceLocation item) {
-		require(item.toString().length() <= MAX_ITEM_ID_LENGTH, "an item ID is longer than " + MAX_ITEM_ID_LENGTH + " characters");
+		require(isShortEnough(item), "an item ID is longer than " + MAX_ITEM_ID_LENGTH + " characters");
 	}
 
 	private static void require(boolean condition, String problem) {

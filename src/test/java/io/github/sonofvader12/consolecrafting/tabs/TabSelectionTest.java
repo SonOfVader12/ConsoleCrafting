@@ -309,6 +309,121 @@ class TabSelectionTest {
 	}
 
 	@Test
+	void resultsLiveInTheirRegularTabRatherThanInFavorites() {
+		ResolvedTabs.Tab favorites = new ResolvedTabs.Tab("my_favorites", "F", null, false, slots(recipes("b/1/0"), recipes("only/0/0")));
+		TabSelection selection = select(Set.of(), favorites, tab("a", 1), tab("b", 1, 1));
+
+		selection.showResults(slots(recipes("b/1/0"), recipes("only/0/0")));
+		assertEquals(2, selection.litTab());
+		selection.moveSlot(1);
+		assertEquals(0, selection.litTab(), "cannot happen with real tabs, but must not fail");
+		selection.moveSlot(-1);
+		selection.goToResult();
+		assertEquals("b", selection.tab().id());
+		assertEquals(1, selection.slotIndex());
+	}
+
+	@Test
+	void removingAFavoriteStaysInFavoritesUntilItWasTheLast() {
+		TabSelection three = select(Set.of(), favorites("b/0/0", "a/0/0", "b/1/0"), tab("a", 1), tab("b", 1, 1));
+		three.selectSlot(1);
+
+		TabSelection two = select(Set.of(), favorites("b/0/0", "b/1/0"), tab("a", 1), tab("b", 1, 1));
+		two.restoreAfterFavorite(three);
+		assertEquals("my_favorites b/1/0", two.tab().id() + " " + selected(two));
+
+		TabSelection one = select(Set.of(), favorites("b/0/0"), tab("a", 1), tab("b", 1, 1));
+		one.restoreAfterFavorite(two);
+		assertEquals("my_favorites b/0/0", one.tab().id() + " " + selected(one));
+
+		one.restoreAfterFavorite(two);
+		TabSelection none = select(Set.of(), tab("a", 1), tab("b", 1, 1));
+		none.restoreAfterFavorite(one);
+		assertEquals("b b/0/0", none.tab().id() + " " + selected(none));
+	}
+
+	@Test
+	void favoritesChangedFromAnotherTabLeaveTheSelectionAlone() {
+		TabSelection before = select(Set.of(), tab("a", 1), tab("b", 1, 3));
+		before.selectTab("b");
+		before.selectSlot(1);
+		before.moveVariant(2);
+
+		TabSelection after = select(Set.of(), favorites("b/1/2"), tab("a", 1), tab("b", 1, 3));
+		after.restoreAfterFavorite(before);
+		assertEquals("b b/1/2", after.tab().id() + " " + selected(after));
+	}
+
+	@Test
+	void favoritesLeaveTheScrollingAlone() {
+		ResolvedTabs.Tab[] regular = {tab("a", 1), tab("b", 1), tab("c", 1, 1, 3, 1, 1, 1), tab("d", 1)};
+		TabSelection before = select(Set.of(), regular);
+		before.selectTab("d");
+		before.selectTab("c");
+		before.selectSlot(5);
+		before.selectSlot(2);
+		before.moveVariant(1);
+		before.selectSlot(4);
+		assertEquals("2 2", before.firstTab() + " " + before.firstSlot());
+
+		TabSelection added = select(Set.of(), favorites("c/4/0"), regular[0], regular[1], regular[2], regular[3]);
+		added.restoreAfterFavorite(before);
+		assertEquals("c/4/0", selected(added));
+		assertEquals("c", added.tabs().get(added.firstTab()).id(), "the same tabs are on show");
+		assertEquals(2, added.firstSlot());
+		assertEquals("c/2/1", added.variantOf(2).recipeId().getPath(), "other slots keep their variant");
+
+		TabSelection removed = select(Set.of(), regular);
+		removed.restoreAfterFavorite(added);
+		assertEquals("c/4/0 2 2", selected(removed) + " " + removed.firstTab() + " " + removed.firstSlot());
+	}
+
+	@Test
+	void aNewFavoritesTabShowsUpUnlessThatHidesTheSelectedTab() {
+		TabSelection first = select(Set.of(), tab("a", 1), tab("b", 1), tab("c", 1));
+		TabSelection after = select(Set.of(), favorites("a/0/0"), tab("a", 1), tab("b", 1), tab("c", 1));
+		after.restoreAfterFavorite(first);
+		assertEquals("a 0", after.tab().id() + " " + after.firstTab());
+
+		first.selectTab("b");
+		after.restoreAfterFavorite(first);
+		assertEquals("b 1", after.tab().id() + " " + after.firstTab());
+	}
+
+	@Test
+	void favoritesChangedDuringASearchLeaveTheResultsAlone() {
+		ResolvedTabs.Tab[] regular = {tab("a", 1), tab("b", 1, 1), tab("c", 1, 1, 1, 1, 2)};
+		TabSelection before = select(Set.of(), favorites("b/0/0", "b/1/0"), regular[0], regular[1], regular[2]);
+		before.selectSlot(1);
+		List<ResolvedTabs.Slot> results = slots(recipes("a/0/0"), recipes("b/0/0"), recipes("c/4/0", "c/4/1"), recipes("b/1/0"), recipes("c/0/0"));
+		before.showResults(results);
+		before.selectSlot(4);
+		before.selectSlot(2);
+		before.moveVariant(1);
+		before.selectSlot(3);
+		assertEquals("b/1/0 2 2", selected(before) + " " + before.firstSlot() + " " + before.firstTab());
+
+		TabSelection after = select(Set.of(), favorites("b/0/0"), regular[0], regular[1], regular[2]);
+		after.restoreAfterFavorite(before);
+		after.updateResultsAfterFavorite(results, before);
+		assertEquals("b/1/0 2 2", selected(after) + " " + after.firstSlot() + " " + after.firstTab());
+		assertEquals("c/4/1", after.variantOf(2).recipeId().getPath());
+		assertEquals(2, after.litTab());
+		after.leaveSearch();
+		assertEquals("my_favorites b/0/0 0", after.tab().id() + " " + selected(after) + " " + after.firstTab());
+	}
+
+	@Test
+	void anItemListedTwiceStaysOnTheSamePlace() {
+		ResolvedTabs.Tab twice = new ResolvedTabs.Tab("t", "t", null, false, slots(recipes("x"), recipes("y"), recipes("x")));
+		TabSelection before = select(Set.of(), twice);
+		before.selectSlot(2);
+		TabSelection after = select(Set.of(), favorites("x"), twice);
+		after.restoreAfterFavorite(before);
+		assertEquals(2, after.slotIndex());
+	}
+
+	@Test
 	void refusesAnEmptyLayout() {
 		assertThrows(IllegalArgumentException.class, () -> select(Set.of()));
 	}
@@ -337,6 +452,11 @@ class TabSelectionTest {
 
 	private static List<ResolvedTabs.Variant> recipes(String... paths) {
 		return Arrays.stream(paths).map(path -> new ResolvedTabs.Variant(ResourceLocation.withDefaultNamespace(path), null)).toList();
+	}
+
+	private static ResolvedTabs.Tab favorites(String... paths) {
+		return new ResolvedTabs.Tab("my_favorites", "F", null, false,
+				Arrays.stream(paths).map(path -> new ResolvedTabs.Slot(recipes(path))).toList());
 	}
 
 	private static String selected(TabSelection selection) {

@@ -21,6 +21,7 @@ public final class TabSelection {
 	}
 
 	private final List<ResolvedTabs.Tab> tabs;
+	private final List<Integer> searchOrder;
 	private final int visibleTabs;
 	private final int visibleSlots;
 	private final Predicate<ResolvedTabs.Variant> craftable;
@@ -34,15 +35,16 @@ public final class TabSelection {
 	private Place home;
 	/** How far the tabs are scrolled during a search, so that leaving it can go back to {@link #firstTab}. */
 	private int firstTabInSearch;
-	/** The first place of every recipe in tab order, as in {@link RecipeSearch}. Null until the first search. */
+	/** The first place of every recipe in {@link ResolvedTabs#searchOrder}. Null until the first search. */
 	private Map<ResourceLocation, Place> places;
 
-	/** @param tabs must have at least one tab */
+	/** @param tabs must have at least one tab. Only {@link TabEditor} has tabs without slots, and it does not use the restore methods */
 	public TabSelection(ResolvedTabs tabs, int visibleTabs, int visibleSlots, Predicate<ResolvedTabs.Variant> craftable) {
 		if (tabs.tabs().isEmpty()) {
 			throw new IllegalArgumentException("There are no tabs to select from");
 		}
 		this.tabs = tabs.tabs();
+		searchOrder = tabs.searchOrder();
 		this.visibleTabs = visibleTabs;
 		this.visibleSlots = visibleSlots;
 		this.craftable = craftable;
@@ -89,6 +91,38 @@ public final class TabSelection {
 		selectTab(fallback);
 	}
 
+	/**
+	 * As {@link #restore}, for tabs that changed because the player added or removed a favorite. If the selected recipe
+	 * is no longer in the tab on show, this stays in that tab, on the slot that took its place. If the whole tab is
+	 * gone, because that was the last favorite, it goes to the recipe's regular tab. Keeps the scrolling too. For a
+	 * search, call {@link #updateResultsAfterFavorite} next.
+	 */
+	public void restoreAfterFavorite(TabSelection earlier) {
+		selectTab(earlier.tab().id());
+		if (tab().id().equals(earlier.tab().id())) {
+			tabRow.resume(earlier.tabRow);
+		} else {
+			restore(earlier);
+		}
+		firstTab = scrollIntoView(firstTabAfter(earlier, earlier.firstTab), tab, visibleTabs);
+	}
+
+	/** Favorites comes and goes as the first tab, which would move all others along by one. */
+	private int firstTabAfter(TabSelection earlier, int first) {
+		if (first == 0) {
+			// Nothing is hidden on the left, so a new Favorites tab should not be either.
+			return 0;
+		}
+		String id = earlier.tabs.get(first).id();
+		int now = first;
+		for (int index = 0; index < tabs.size(); index++) {
+			if (tabs.get(index).id().equals(id)) {
+				now = index;
+			}
+		}
+		return Math.min(now, Math.max(0, tabs.size() - visibleTabs));
+	}
+
 	/** Shows search results in place of the tab's slots, starting at the first one. */
 	public void showResults(List<ResolvedTabs.Slot> slots) {
 		startResults(slots);
@@ -99,6 +133,16 @@ public final class TabSelection {
 	public void updateResults(List<ResolvedTabs.Slot> slots, Optional<ResourceLocation> recipe) {
 		startResults(slots);
 		recipe.ifPresent(results::select);
+		findHome();
+	}
+
+	/** As {@link #updateResults}, for results that a favorite left as they were. Keeps the scrolling too. */
+	public void updateResultsAfterFavorite(List<ResolvedTabs.Slot> slots, TabSelection earlier) {
+		startResults(slots);
+		if (!slots.isEmpty() && !earlier.slots().isEmpty()) {
+			results.resume(earlier.row());
+		}
+		firstTabInSearch = firstTabAfter(earlier, earlier.firstTab());
 		findHome();
 	}
 
@@ -125,7 +169,7 @@ public final class TabSelection {
 
 	private Map<ResourceLocation, Place> findPlaces() {
 		Map<ResourceLocation, Place> found = new HashMap<>();
-		for (int tabIndex = 0; tabIndex < tabs.size(); tabIndex++) {
+		for (int tabIndex : searchOrder) {
 			List<ResolvedTabs.Slot> slots = tabs.get(tabIndex).slots();
 			for (int slot = 0; slot < slots.size(); slot++) {
 				List<ResolvedTabs.Variant> variants = slots.get(slot).variants();
@@ -167,6 +211,18 @@ public final class TabSelection {
 	public void selectSlot(int index) {
 		row().selectSlot(index);
 		findHome();
+	}
+
+	/** Both must exist. */
+	void select(int slot, int variant) {
+		row().select(slot, variant);
+		findHome();
+	}
+
+	/** Scrolls to these places, or as near as possible with the selected tab and slot in view. Not for a search. */
+	void scrollTo(int firstTab, int firstSlot) {
+		this.firstTab = scrollIntoView(Math.clamp(firstTab, 0, Math.max(0, tabs.size() - visibleTabs)), tab, visibleTabs);
+		tabRow.firstSlot = scrollIntoView(Math.clamp(firstSlot, 0, Math.max(0, tabRow.slots.size() - visibleSlots)), tabRow.slot, visibleSlots);
 	}
 
 	public void moveSlot(int by) {
@@ -306,6 +362,29 @@ public final class TabSelection {
 				}
 			}
 			return false;
+		}
+
+		/** Takes over what was selected and scrolled. If the selected recipe is gone, selects the slot that took its place. */
+		private void resume(Row earlier) {
+			for (int index = 0; index < earlier.variants.length; index++) {
+				if (earlier.variants[index] != UNDECIDED) {
+					select(earlier.variantOf(index).recipeId());
+				}
+			}
+			ResourceLocation recipe = earlier.variant().recipeId();
+			int variant = earlier.variantIndex(earlier.slot);
+			// The same place first, because a tab can list an item twice.
+			if (isAt(earlier.slot, variant, recipe)) {
+				select(earlier.slot, variant);
+			} else if (!select(recipe)) {
+				selectSlot(Math.min(earlier.slot, slots.size() - 1));
+			}
+			firstSlot = scrollIntoView(Math.min(earlier.firstSlot, Math.max(0, slots.size() - visibleSlots)), slot, visibleSlots);
+		}
+
+		private boolean isAt(int slotIndex, int variant, ResourceLocation recipe) {
+			return slotIndex < slots.size() && variant < slots.get(slotIndex).variants().size()
+					&& slots.get(slotIndex).variants().get(variant).recipeId().equals(recipe);
 		}
 
 		private ResolvedTabs.Variant variant() {

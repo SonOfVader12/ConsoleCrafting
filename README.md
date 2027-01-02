@@ -7,6 +7,8 @@ A Fabric mod for Minecraft Java 1.21.1 that replaces the crafting table screen w
 - Every recipe with a fixed result is visible from the start, sorted into tabs. What you can't make is greyed out, with the missing ingredients in red.
 - Variants such as wood types and colors share one slot that you scroll through.
 - Search finds recipes by name in every tab at once. Type the words in any order; capitals and accents don't matter. The tab each result belongs to is raised, so you learn where things are.
+- Mark recipes as favorites with the star beside their name. They get a tab of their own in front of the others, and also stay where they were.
+- Edit the tabs in the game: move recipes around, and make, rename, move or hide tabs. Everything can be reset.
 - Built-in tabs for vanilla and [Cobblemon](https://modrinth.com/mod/cobblemon) items. Cobblemon is optional.
 - Recipes from other mods get a tab named after their mod automatically.
 - The server checks and performs every craft, and tells you why if it refuses one.
@@ -33,6 +35,7 @@ The [install guide](docs/installing.md) has the steps, the tested versions and h
 | Change variant | Up/Down or W/S | Scroll over it, or click the one above or below | D-pad or left stick, up/down |
 | Change tab | Tab, Shift+Tab, or Page Up/Down | Click it, or scroll over the tabs | LB/RB |
 | Craft | Enter or Space | Click the selected recipe, or Craft | A, hold to repeat |
+| Add to or remove from Favorites | F | Click the star beside the recipe's name | Press the right stick |
 | Search | / or Ctrl+F | Click the search box | Press the left stick |
 | From the search box to the results | Enter, Tab or Down | Click a result | B closes the on-screen keyboard |
 | Clear the search | Esc | Right-click the search box | B |
@@ -44,7 +47,9 @@ While you type, every letter and Space goes into the search box. Changing the ta
 
 Clearing the search from the results takes you to the selected recipe in its own tab. Clearing it while you type takes you back to where you were.
 
-These are Controlify's default buttons. If you change them in Controlify, this screen and its hints follow. The View button (Back) switches on Controlify's virtual mouse, for example to read item tooltips.
+A favorite counts for the item, so every recipe for that item comes along. Favorites are saved right away in `config/consolecrafting/tabs/my_favorites.json`, and are the same on every server.
+
+The table shows the default controller buttons. If you change them in Controlify, this screen and its hints follow. The favorites button is this mod's own, listed there under Console Crafting. The View button (Back) switches on Controlify's virtual mouse, for example to read item tooltips.
 
 ## Settings
 
@@ -56,9 +61,37 @@ These are Controlify's default buttons. If you change them in Controlify, this s
 
 With the console screen off, its Settings button is gone too, so use the key or Mod Menu to switch it back on. Without either, set `enabled` to `true` in `config/consolecrafting/settings.json` and restart the game.
 
-## Custom tabs
+## Editing tabs in the game
 
-Each tab is a JSON file in `config/consolecrafting/tabs/`:
+Open the settings and choose "Edit tabs". You need to be in a world, because the recipes come from there. From a crafting table, the editor starts on the recipe you had selected, and you return there afterwards.
+
+Pick something up, choose a place, put it down. A green bar means it gets a slot of its own there. A blue slot means it joins that slot as a variant.
+
+| Action | Keyboard | Mouse | Controller (Xbox names) |
+| --- | --- | --- | --- |
+| Take the whole slot | Enter or Space | Click the selected slot | A |
+| Take only the selected item | X or Shift+Enter | Click Take only this item | X |
+| Choose the place | Left/Right | Point between two slots, or at a slot | D-pad or left stick, left/right |
+| A slot of its own, or join one | Up/Down | Point between two slots, or at a slot | D-pad or left stick, up/down |
+| Change tab, also while carrying | Tab, Shift+Tab, or Page Up/Down | Click it, or scroll over the tabs | LB/RB |
+| Put it down | Enter or Space | Click | A |
+| Switch between moving and copying | X or C | Click Copy instead | X |
+| Remove it from its tab | Delete | Click Remove from tab | Y |
+| Put it back | Esc | Right-click | B |
+| Tab options: name, icon, place, hide, reset, new tab | O | Click Tab options | Y with empty hands |
+| Save | Ctrl+S | Click Save | Press the left stick |
+| Finish | Esc with empty hands | Click Finish | B with empty hands |
+
+- Nothing is written until you save. If you leave with changes, the editor asks first. Dying, a broken table or a lost connection loses unsaved changes.
+- A recipe that you remove from its last tab goes to the automatic tab of its mod, so it can still be crafted. Automatic tabs can't be edited: put their recipes in other tabs instead.
+- Favorites only repeats recipes, so putting something there is always a copy.
+- Hidden and empty tabs show only in the editor, with a faded icon.
+- The editor changes only your own files, in `config/consolecrafting/tabs/`, and only for the tabs you changed. Your version of a tab is used on every server, and replaces the server's tab with the same `id`.
+- To undo your changes to one tab, use Reset in its options. To undo everything, including your favorites and your own tabs, use "Reset all tabs" in the settings. The old files go to `config/consolecrafting/tabs-backup/`.
+
+## Custom tab files
+
+The editor writes these files for you. You can also write them by hand, for example to give a server its own tabs. Each tab is a JSON file in `config/consolecrafting/tabs/`:
 
 ```json
 {
@@ -75,7 +108,7 @@ Each tab is a JSON file in `config/consolecrafting/tabs/`:
 - All five fields are required. Each group is one slot, and lists the crafted items to scroll through.
 - The server's tabs are sent to every player. A player's own file replaces the server tab with the same `id`, and a new `id` adds a tab.
 - An empty `groups` list hides a tab. Its recipes move to the automatic tab of their mod.
-- Run `/reload` on the server to apply changes. Files with mistakes are skipped, and the log says why.
+- Run `/reload` on the server to apply changes made by hand. Files with mistakes are skipped, and the log says why.
 
 The [built-in tabs](src/main/resources/consolecrafting/default_tabs/) are good examples to copy from.
 

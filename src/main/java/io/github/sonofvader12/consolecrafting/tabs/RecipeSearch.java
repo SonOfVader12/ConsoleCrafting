@@ -24,8 +24,8 @@ public final class RecipeSearch {
 	/** @param names gives the name a player sees for a recipe */
 	public RecipeSearch(ResolvedTabs tabs, Function<ResolvedTabs.Variant, String> names) {
 		Set<ResourceLocation> seen = new HashSet<>();
-		for (ResolvedTabs.Tab tab : tabs.tabs()) {
-			for (ResolvedTabs.Slot slot : tab.slots()) {
+		for (int tab : tabs.searchOrder()) {
+			for (ResolvedTabs.Slot slot : tabs.tabs().get(tab).slots()) {
 				List<Entry> entries = slot.variants().stream()
 						.filter(variant -> seen.add(variant.recipeId()))
 						.map(variant -> new Entry(variant, simplify(names.apply(variant))))
