@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
@@ -42,8 +43,8 @@ import net.minecraft.world.phys.Vec3;
 
 /** Sends requests through the player's real packet listener, so receiver registration and the handler are both covered. */
 public class CraftRequestGameTest implements FabricGameTest {
-	private static final BlockPos TABLE = new BlockPos(4, 1, 4);
-	private static final ResourceLocation STICK = ResourceLocation.withDefaultNamespace("stick");
+	static final BlockPos TABLE = new BlockPos(4, 1, 4);
+	static final ResourceLocation STICK = ResourceLocation.withDefaultNamespace("stick");
 
 	@GameTest(template = EMPTY_STRUCTURE)
 	public void craftsSticksWithVanillaSideEffects(GameTestHelper helper) {
@@ -266,39 +267,46 @@ public class CraftRequestGameTest implements FabricGameTest {
 				NonNullList.of(Ingredient.EMPTY, Ingredient.of(ModdedTestItems.BACKPACK)));
 		Map.of(fresh, CraftStatus.CRAFTED, emptiedAgain, CraftStatus.CRAFTED,
 				filled, CraftStatus.MISSING_INGREDIENTS, removed, CraftStatus.MISSING_INGREDIENTS).forEach((stack, expected) ->
-				assertSame(helper, expected, CraftPlanner.plan(recipe, NonNullList.of(ItemStack.EMPTY, stack), helper.getLevel(),
+				assertSame(helper, expected, CraftPlanner.plan(recipe, CraftPlanner.TABLE_GRID, NonNullList.of(ItemStack.EMPTY, stack), helper.getLevel(),
 						helper.getLevel().registryAccess()).status(), stack.getComponentsPatch().toString()));
 		helper.succeed();
 	}
 
 	private static void atTable(GameTestHelper helper, Consumer<ServerPlayer> test) {
-		MinecraftServer server = helper.getLevel().getServer();
 		helper.setBlock(TABLE, Blocks.CRAFTING_TABLE);
+		withPlayer(helper, (player, channel) -> {
+			openTable(helper, player);
+			test.accept(player);
+		});
+	}
+
+	/** Nothing is open yet. The channel holds the packets that the player was sent. */
+	static void withPlayer(GameTestHelper helper, BiConsumer<ServerPlayer, EmbeddedChannel> test) {
+		MinecraftServer server = helper.getLevel().getServer();
 
 		// Not makeMockServerPlayerInLevel: that player always claims to be creative and never a spectator.
 		GameProfile profile = new GameProfile(UUID.randomUUID(), "crafter");
 		CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
 		ServerPlayer player = new ServerPlayer(server, helper.getLevel(), profile, cookie.clientInformation());
 		Connection connection = new Connection(PacketFlow.SERVERBOUND);
-		new EmbeddedChannel(connection);
+		EmbeddedChannel channel = new EmbeddedChannel(connection);
 		server.getPlayerList().placeNewPlayer(connection, player, cookie);
 		try {
 			player.setGameMode(GameType.SURVIVAL);
 			player.setPos(Vec3.atBottomCenterOf(helper.absolutePos(TABLE.east())));
-			openTable(helper, player);
-			test.accept(player);
+			test.accept(player, channel);
 		} finally {
 			server.getPlayerList().remove(player);
 		}
 	}
 
-	private static void openTable(GameTestHelper helper, ServerPlayer player) {
+	static void openTable(GameTestHelper helper, ServerPlayer player) {
 		BlockPos pos = helper.absolutePos(TABLE);
 		player.openMenu(helper.getLevel().getBlockState(pos).getMenuProvider(helper.getLevel(), pos));
 		helper.assertTrue(player.containerMenu instanceof CraftingMenu menu && menu.stillValid(player), "table should be open");
 	}
 
-	private static void request(ServerPlayer player, ResourceLocation recipe) {
+	static void request(ServerPlayer player, ResourceLocation recipe) {
 		player.connection.handleCustomPayload(new ServerboundCustomPayloadPacket(new CraftRequestPayload(recipe)));
 	}
 
@@ -308,17 +316,17 @@ public class CraftRequestGameTest implements FabricGameTest {
 		assertItems(helper, player, Map.of(Items.OAK_PLANKS, 8));
 	}
 
-	private static void give(ServerPlayer player, int slot, Item item, int count) {
+	static void give(ServerPlayer player, int slot, Item item, int count) {
 		player.getInventory().items.set(slot, new ItemStack(item, count));
 	}
 
-	private static void fill(ServerPlayer player) {
+	static void fill(ServerPlayer player) {
 		for (int slot = 0; slot < player.getInventory().items.size(); slot++) {
 			give(player, slot, Items.DIRT, 64);
 		}
 	}
 
-	private static List<ItemStack> takeDrops(GameTestHelper helper, ServerPlayer player) {
+	static List<ItemStack> takeDrops(GameTestHelper helper, ServerPlayer player) {
 		List<ItemEntity> drops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, AABB.ofSize(player.position(), 6, 6, 6));
 		List<ItemStack> stacks = drops.stream().map(drop -> drop.getItem().copy()).toList();
 		drops.forEach(ItemEntity::discard);
@@ -329,11 +337,11 @@ public class CraftRequestGameTest implements FabricGameTest {
 		assertSame(helper, expected, count(player.getInventory().items), "main inventory");
 	}
 
-	private static void assertSame(GameTestHelper helper, Object expected, Object actual, String what) {
+	static void assertSame(GameTestHelper helper, Object expected, Object actual, String what) {
 		helper.assertTrue(expected.equals(actual), what + ": expected " + expected + " but was " + actual);
 	}
 
-	private static Map<Item, Integer> count(List<ItemStack> stacks) {
+	static Map<Item, Integer> count(List<ItemStack> stacks) {
 		Map<Item, Integer> counts = new HashMap<>();
 		for (ItemStack stack : stacks) {
 			if (!stack.isEmpty()) {

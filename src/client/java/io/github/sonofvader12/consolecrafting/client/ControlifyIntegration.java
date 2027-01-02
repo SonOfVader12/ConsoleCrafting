@@ -7,6 +7,7 @@ import dev.isxander.controlify.api.entrypoint.InitContext;
 import dev.isxander.controlify.api.entrypoint.PreInitContext;
 import dev.isxander.controlify.bindings.BindContext;
 import dev.isxander.controlify.bindings.input.ButtonInput;
+import dev.isxander.controlify.bindings.input.EmptyInput;
 import dev.isxander.controlify.controller.input.GamepadInputs;
 import dev.isxander.controlify.screenop.ScreenProcessorProvider;
 import io.github.sonofvader12.consolecrafting.ConsoleCrafting;
@@ -34,6 +35,15 @@ public class ControlifyIntegration implements ControlifyEntrypoint {
 				// Like Controlify's own: off while its virtual mouse is on, which can click the star instead.
 				.allowedContexts(BindContext.REGULAR_SCREEN)
 				.defaultInput(new ButtonInput(GamepadInputs.RIGHT_STICK_BUTTON)));
+		// Presses the key, so that it does exactly the same. Unbound: no button is free in the world.
+		context.bindings().registerBinding(binding -> binding
+				.id(ConsoleCrafting.MOD_ID, "crafting")
+				.name(Component.translatable("key.consolecrafting.crafting"))
+				.description(Component.translatable("consolecrafting.controller.crafting.description"))
+				.category(Component.translatable("key.categories.consolecrafting"))
+				.allowedContexts(BindContext.IN_GAME)
+				.defaultInput(EmptyInput.INSTANCE)
+				.keyEmulation(CraftingKey.KEY));
 		ScreenProcessorProvider.registerProvider(ConsoleCraftingScreen.class, ConsoleCraftingController::new);
 		ScreenProcessorProvider.registerProvider(TabEditorScreen.class, TabEditorController::new);
 	}

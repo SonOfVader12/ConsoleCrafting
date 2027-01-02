@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Milestones 2 to 6 are done: the server-checked craft request, tabs loaded from files and synced from the server, the console screen that shows them, a search by name, favorites, a tab editor, a settings menu with an on/off switch, and controller support. Controller support, including favorites and the tab editor, was tested in the dev client with a real Xbox controller; other controllers and remapped buttons are untested. Milestone 7 is partly done: the install guide and release checklist are written, v0.1.0 is released on GitHub and the owner tested it in Prism, but no playtest with two players has been reported. EMI below is planned, not built. Cobblemon 1.8.4 loads in dev runs and game tests, and `EveryRecipeGameTest` checks that every loaded recipe with a fixed result can be crafted.
+Milestones 2 to 6 are done: the server-checked craft request, tabs loaded from files and synced from the server, the console screen that shows them, a search by name, favorites, a tab editor, a settings menu with an on/off switch, and controller support. Controller support, including favorites and the tab editor, was tested in the dev client with a real Xbox controller; other controllers and remapped buttons are untested. Milestone 7 is partly done: the install guide and release checklist are written, v0.1.0 is released on GitHub and the owner tested it in Prism, but no playtest with two players has been reported. The console screen also opens without a crafting table, for recipes that fit the inventory's 2x2 grid; that was tested in the dev client with a simulated controller, not yet with a real one. EMI below is planned, not built. Cobblemon 1.8.4 loads in dev runs and game tests, and `EveryRecipeGameTest` checks that every loaded recipe with a fixed result can be crafted.
 
 ## Commands
 
@@ -52,7 +52,8 @@ A standalone Fabric mod for Minecraft 1.21.1 (the version Cobblemon targets) tha
 ## Decided constraints
 
 - **Inspired by the console editions, written from scratch.** This repo is Apache-2.0, so don't copy code from other mods without asking.
-- **Version 1 covers crafting-table recipes only.** Inventory crafting, Cobblemon's campfire pot and brewing keep their own screens.
+- **Crafting recipes only,** at a table or, if they fit 2x2, anywhere with a key. The normal inventory screen stays exactly as it is. Cobblemon's campfire pot and brewing keep their own screens.
+- **The key and the controller button that open crafting are unbound by default.** `docs/modpack/` is an example for a pack that binds them.
 - **Regular Java look.** Reuse vanilla textures.
 - **All supported recipes are visible from the start.** Uncraftable ones are greyed out with the needed ingredients shown, not hidden.
 - **A settings menu can turn the mod off,** restoring the regular crafting screen.
@@ -66,12 +67,12 @@ A standalone Fabric mod for Minecraft 1.21.1 (the version Cobblemon targets) tha
 | --- | --- | --- |
 | Crafting screen | Client | Tabs, search, recipe row, variant scrolling, ingredient preview |
 | Tab listings | Server default sent to client, client can override; both from JSON | Decide which recipes sit in which tab and group |
-| Craft request | Client to server | Send the chosen recipe ID |
+| Craft request | Client to server | Send the chosen recipe ID, in one payload at a table and another without one |
 | Craft handler | Server | Check station and ingredients, consume them, give the result and any leftovers |
 
 The server decides every craft. The client sends only a recipe ID, and the server trusts nothing else, so a modified client cannot create items. Item duplication or loss is the main risk: craft handler changes need automated tests for stacks, full inventories and leftovers.
 
-The server side exists in `src/main/.../craft/`: `CraftRequestHandler` does the player and menu checks and side effects, and `CraftPlanner` computes the whole craft before anything changes, with no player or network code so it can be unit tested. Behaviors to keep:
+The server side exists in `src/main/.../craft/`: `CraftRequestHandler` does the player and menu checks and side effects, and `CraftPlanner` computes the whole craft before anything changes, with no player or network code so it can be unit tested. There are two requests: `CraftRequestPayload` needs an open crafting table, and `InventoryCraftRequestPayload` needs the player's own inventory menu and a recipe that fits 2x2 (`CraftPlanner.fits`). Behaviors to keep:
 
 - Ingredients come from the main inventory and hotbar only. Damaged, enchanted, named or filled items are never used.
 - "Filled" includes any data from another mod that differs from the item's default (`IngredientMatcher.isUsable`), because this mod cannot tell a backpack's contents from anything else. `noRecipeMakesAProtectedIngredient` checks that no loaded recipe needs an item that this rule refuses.
@@ -108,6 +109,15 @@ The screen is in `src/client`: `CraftingScreenSwap` replaces the vanilla craftin
 - The "Regular grid" button must stay: special recipes (fireworks, dyed armor, map copying, repairs) can only be crafted there.
 - Another screen can lie on top of the console screen, such as Controlify's on-screen keyboard, and may put it back without `Minecraft.setScreen`. So never use `Minecraft.screen` to ask whether the table is open: `CraftingScreenSwap` tracks the console screen, and `openScreen()` answers that.
 
+Without a table it is the same `ConsoleCraftingScreen`, on `player.inventoryMenu` with grid size 2 (`isAtTable()` is false). `CraftingKey` and the controller's button, which presses that key, open it through `CraftingScreenSwap.openWithoutTable`. Behaviors to keep:
+
+- The inventory menu counts as open whenever nothing else is, so it cannot tell whether this screen is open. Here only `CraftingScreenSwap.tracked` can: it must be cleared on every way out. `LocalPlayerMixin` does that for closed containers, `replace` for screens that take its place.
+- Tell the server once when the player closes it, and not at all when the server did or opened something else: the server ignores which menu a close is for, and would close the new one.
+- If it cannot open, the key does exactly what the vanilla inventory key does, including on a horse and in creative. An older server lacks the payload, which `ClientPlayNetworking.canSend` tells.
+- Show only what fits: `ClientTabs.currentWithoutTable()`. The tab editor and `craftableItems` keep using all recipes. Each mode remembers its own last tab.
+- The key also closes the screen, at a table too, and before any other meaning of the same key. Its repeats must not open it again (`KeyboardHandlerMixin`).
+- "Inventory" takes the place of "Regular grid".
+
 Search is part of the same screen. `tabs/RecipeSearch` prepares the names and finds the slots, `TabSelection` shows them in place of the tab's row, and `tabs/HeldKeys` tells which held keys still count. All three sit in common code only so that they can be unit tested. Behaviors to keep:
 
 - While the search box has the focus, every key belongs to it. Otherwise all keys do what they do without a search.
@@ -133,7 +143,7 @@ Controller input is in `ConsoleCraftingController`, a Controlify `ScreenProcesso
 
 - Use bindings, never fixed buttons, so that remapped buttons and their icons stay correct. Use Controlify's own GUI bindings where one is free. All of them are in use here, so favorites has a binding of this mod (`ControlifyIntegration.favorite`), with the right stick press as its default.
 - The screen overrides `setInitialFocus` to do nothing. Otherwise Controlify or the keyboard would give a button the focus, which competes with the selected recipe.
-- Buttons act on the press, not on the release like most Controlify screens, so that a button held since before the screen opened does nothing. Holding A repeats about seven times a second.
+- Buttons act on the press, not on the release like most Controlify screens, so that a button held since before the screen opened does nothing. A switch of input while it is held must not count as a press either (`rememberPresses`): X can both open this screen and mean Settings on it. Holding A repeats about seven times a second.
 - The virtual mouse is off here unless the player turns it on, and then Controlify handles everything except changing tabs. The favorites button is off then, and the star can be clicked.
 - The search button starts typing and opens Controlify's keyboard through `tryOpenKeyboard`. A player can switch that keyboard off in Controlify, and then types on a real one.
 - Hints for actions without a button of their own go beside the tabs (previous and next tab), beside the search box, beside the star, and between the two bottom buttons (close). Controlify's icons are 16 pixels wide, so at 320x240 only 10 tabs fit between them. The same 10 show without a controller, so that the tabs do not move when the input changes.
@@ -155,9 +165,9 @@ All screens that can lie over an open table extend `OverTableScreen`: they do no
 
 The settings are in `src/main/.../settings/`: `Settings` reads and writes `config/consolecrafting/settings.json`. It sits in common code only so that it can be unit tested; only the client may use it, through `ConsoleCraftingClient.settings()`. `SettingsScreen` opens from a button on the console screen, a key that is unbound by default (`SettingsKey`), and Mod Menu. Behaviors to keep:
 
-- When off, `CraftingScreenSwap` leaves the vanilla screen alone, with nothing added to it.
+- When off, `CraftingScreenSwap` leaves the vanilla screen alone, with nothing added to it, and the crafting key opens the inventory.
 - A settings file that cannot be read gives the defaults and a log warning, and is not overwritten until the player changes a setting.
-- Opening the settings over a crafting table keeps the table open on the server. `CraftingScreenSwap.returnTo` checks that it is still open before showing it again, as the console screen or as the vanilla grid.
+- Opening the settings over a crafting table keeps the table open on the server. `CraftingScreenSwap.returnTo` checks that it is still open before showing it again, as the console screen or as the vanilla grid. Without a table, switching off leads to the inventory.
 
 Known gaps: a mod that keeps an item's contents on the server and nothing on the item itself cannot be detected, so such a container can be used up while full. Decorations such as armor trims, dyes, banner patterns and lore do not protect an item, and neither does being a filled map.
 
@@ -198,4 +208,4 @@ Each tab is one JSON file in `config/consolecrafting/tabs/`; adding a tab must n
 6. Controller navigation (done)
 7. Package for friends: install guide (`docs/installing.md`) and release checklist (`docs/release-checklist.md`) (done); v0.1.0 released and tried in Prism (done); playtest with two players by following the checklist (to do)
 
-Stretch goals, in order: search (done), an in-game tab editor that saves to the same config files (done), EMI integration.
+Stretch goals, in order: search (done), an in-game tab editor that saves to the same config files (done), crafting without a table (done), EMI integration.

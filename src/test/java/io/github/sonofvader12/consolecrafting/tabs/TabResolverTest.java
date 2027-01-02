@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
+import io.github.sonofvader12.consolecrafting.craft.CraftPlanner;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
@@ -156,6 +157,32 @@ class TabResolverTest {
 	}
 
 	@Test
+	void smallGridShowsOnlyTheRecipesThatFit() {
+		List<RecipeHolder<CraftingRecipe>> recipes = List.of(
+				recipe("minecraft:stick", Items.STICK), bigRecipe("minecraft:stick_big", Items.STICK),
+				bigRecipe("minecraft:chest", Items.CHEST), bigRecipe("big:barrel", Items.BARREL),
+				recipe("mod:torch", Items.TORCH), bigRecipe("mod:torch_big", Items.TORCH), bigRecipe("mod:ladder", Items.LADDER));
+		TabLayout layout = new TabLayout(List.of(tab("my_favorites", 1, List.of("chest"), List.of("stick"), List.of("torch")),
+				tab("only_big", 2, List.of("chest")), tab("mixed", 3, List.of("chest", "stick"), List.of("chest"))));
+
+		ResolvedTabs all = TabResolver.resolve(layout, recipes, RegistryAccess.EMPTY, name -> name);
+		ResolvedTabs small = TabResolver.resolve(layout, TabResolver.recipesThatFit(recipes, CraftPlanner.INVENTORY_GRID), RegistryAccess.EMPTY, name -> name);
+
+		assertEquals(List.of("my_favorites: minecraft:stick | mod:torch", "mixed: minecraft:stick", "auto:mod: mod:torch"), describe(small));
+		assertEquals(List.of("my_favorites", "only_big", "mixed", "auto:big", "auto:mod"), all.tabs().stream().map(ResolvedTabs.Tab::id).toList());
+		assertEquals(describe(all), describe(TabResolver.resolve(layout, TabResolver.recipesThatFit(recipes, CraftPlanner.TABLE_GRID),
+				RegistryAccess.EMPTY, name -> name)));
+	}
+
+	@Test
+	void nothingFittingMeansNoTabs() {
+		List<RecipeHolder<CraftingRecipe>> recipes = List.of(bigRecipe("minecraft:chest", Items.CHEST));
+
+		assertEquals(ResolvedTabs.EMPTY, TabResolver.resolve(new TabLayout(List.of(tab("t", 1, List.of("chest")))),
+				TabResolver.recipesThatFit(recipes, CraftPlanner.INVENTORY_GRID), RegistryAccess.EMPTY, name -> name));
+	}
+
+	@Test
 	void unknownNamespaceIsItsOwnModName() {
 		assertEquals("Minecraft", TabResolver.modName("minecraft"));
 		assertEquals("some_datapack", TabResolver.modName("some_datapack"));
@@ -185,8 +212,17 @@ class TabResolverTest {
 	}
 
 	private static RecipeHolder<CraftingRecipe> recipe(String id, Item result) {
+		return recipe(id, result, 1);
+	}
+
+	/** One ingredient too many for the inventory's grid. */
+	private static RecipeHolder<CraftingRecipe> bigRecipe(String id, Item result) {
+		return recipe(id, result, 5);
+	}
+
+	private static RecipeHolder<CraftingRecipe> recipe(String id, Item result, int ingredients) {
 		return new RecipeHolder<>(ResourceLocation.parse(id), new ShapelessRecipe("", CraftingBookCategory.MISC, new ItemStack(result),
-				NonNullList.of(Ingredient.EMPTY, Ingredient.of(Items.DIRT))));
+				NonNullList.withSize(ingredients, Ingredient.of(Items.DIRT))));
 	}
 
 	@SafeVarargs

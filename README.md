@@ -14,6 +14,7 @@ A Fabric mod for Minecraft Java 1.21.1 that replaces the crafting table screen w
 - The server checks and performs every craft, and tells you why if it refuses one.
 - Items that are damaged, named, enchanted or hold something are never used up, including backpacks and other items with data from other mods. Use the regular grid if you do want to craft with one. The exception is a mod that stores an item's contents only on the server: this mod cannot see those.
 - A "Regular grid" button opens the normal crafting grid, for recipes without a fixed result such as fireworks and repairs.
+- Craft small recipes anywhere: a key of your choice opens the same screen without a crafting table, with the recipes that fit the inventory's 2x2 grid.
 - A settings menu can switch the console screen off, which brings back the regular crafting table screen.
 - Controller support through [Controlify](https://modrinth.com/mod/controlify), with button hints on the screen. Controlify is optional.
 
@@ -39,8 +40,8 @@ The [install guide](docs/installing.md) has the steps, the tested versions and h
 | Search | / or Ctrl+F | Click the search box | Press the left stick |
 | From the search box to the results | Enter, Tab or Down | Click a result | B closes the on-screen keyboard |
 | Clear the search | Esc | Right-click the search box | B |
-| Close | E, or Esc when there is no search | | B when there is no search |
-| Regular grid | | Click Regular grid | Y |
+| Close | E, your Open Crafting key, or Esc when there is no search | | B when there is no search |
+| Regular grid, or the inventory without a table | | Click Regular grid or Inventory | Y |
 | Settings | | Click Settings | X |
 
 While you type, every letter and Space goes into the search box. Changing the tab also leaves the search.
@@ -51,9 +52,19 @@ A favorite counts for the item, so every recipe for that item comes along. Favor
 
 The table shows the default controller buttons. If you change them in Controlify, this screen and its hints follow. The favorites button is this mod's own, listed there under Console Crafting. The View button (Back) switches on Controlify's virtual mouse, for example to read item tooltips.
 
+## Crafting without a table
+
+Choose a key for "Open Crafting" under Console Crafting in Options > Controls > Key Binds. It has none by default. The controller button of the same name is in Controlify's settings, also without a default.
+
+The screen then shows only recipes that fit the inventory's 2x2 grid. Everything else works as at a crafting table, and the "Inventory" button opens the normal inventory. That one never changes, and your inventory key still opens it.
+
+If the console screen can't open, for example because it is switched off or the server has an older version of the mod, the key opens the inventory instead.
+
+For modpacks, [this example](docs/modpack/README.md) puts crafting on E and on X of the controller.
+
 ## Settings
 
-"Console crafting screen" switches between this mod's screen and the regular crafting table screen. It applies right away and only affects you. There are three ways to open the settings:
+"Console crafting screen" switches between this mod's screen and the regular crafting table screen. When off, the Open Crafting key opens the inventory. It applies right away and only affects you. There are three ways to open the settings:
 
 - The Settings button on the console crafting screen.
 - A key you choose under Console Crafting in Options > Controls > Key Binds. It has none by default.

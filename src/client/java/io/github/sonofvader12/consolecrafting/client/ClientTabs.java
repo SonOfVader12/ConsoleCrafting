@@ -1,6 +1,7 @@
 package io.github.sonofvader12.consolecrafting.client;
 
 import io.github.sonofvader12.consolecrafting.ConsoleCrafting;
+import io.github.sonofvader12.consolecrafting.craft.CraftPlanner;
 import io.github.sonofvader12.consolecrafting.network.TabLayoutPayload;
 import io.github.sonofvader12.consolecrafting.tabs.FavoriteResult;
 import io.github.sonofvader12.consolecrafting.tabs.Favorites;
@@ -11,6 +12,7 @@ import io.github.sonofvader12.consolecrafting.tabs.TabFiles;
 import io.github.sonofvader12.consolecrafting.tabs.TabFolder;
 import io.github.sonofvader12.consolecrafting.tabs.TabLayout;
 import io.github.sonofvader12.consolecrafting.tabs.TabResolver;
+import java.util.List;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -18,9 +20,11 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 
-/** The tabs to show on the current server. Use only on the client thread. */
+/** The tabs to show on the current server, at a crafting table and without one. Use only on the client thread. */
 public final class ClientTabs {
 	/** Null until the server sends one. */
 	private static TabLayout serverLayout;
@@ -28,7 +32,11 @@ public final class ClientTabs {
 	/** Null until the editor needs it. */
 	private static Set<ResourceLocation> craftableItems;
 	private static boolean outdated;
+	/** What the tabs below were made from. */
+	private static TabLayout resolvedLayout = TabLayout.EMPTY;
 	private static ResolvedTabs resolved = ResolvedTabs.EMPTY;
+	/** Null until somebody needs it, after every change again. */
+	private static ResolvedTabs resolvedWithoutTable;
 	/** The items in Favorites, for {@link #isFavorite}. */
 	private static Set<ResourceLocation> favorites = Set.of();
 
@@ -53,11 +61,27 @@ public final class ClientTabs {
 		if (outdated && hasRecipes && connection != null) {
 			outdated = false;
 			TabLayout layout = base().overriddenBy(TabFolder.configured());
+			resolvedLayout = layout;
 			resolved = resolve(layout);
+			resolvedWithoutTable = null;
 			favorites = Favorites.items(layout);
 			ConsoleCrafting.LOGGER.info("Crafting tabs from {}: {}", usesServerLayout() ? "the server" : "this mod", resolved.summary());
 		}
 		return resolved;
+	}
+
+	/** As {@link #current}, with only the recipes that fit the inventory's grid. Tabs without any are left out. */
+	public static ResolvedTabs currentWithoutTable() {
+		ClientPacketListener connection = Minecraft.getInstance().getConnection();
+		if (current().tabs().isEmpty() || connection == null) {
+			return ResolvedTabs.EMPTY;
+		}
+		if (resolvedWithoutTable == null) {
+			resolvedWithoutTable = resolve(resolvedLayout, connection, TabResolver.recipesThatFit(
+					connection.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING), CraftPlanner.INVENTORY_GRID));
+			ConsoleCrafting.LOGGER.info("Crafting tabs without a table: {}", resolvedWithoutTable.summary());
+		}
+		return resolvedWithoutTable;
 	}
 
 	/** Call after the player's tab files have changed. Reads them again, and returns the new {@link #current}. */
@@ -88,8 +112,12 @@ public final class ClientTabs {
 	/** What a layout looks like with the recipes loaded now, such as that of a draft. Empty when not connected. */
 	public static ResolvedTabs resolve(TabLayout layout) {
 		ClientPacketListener connection = Minecraft.getInstance().getConnection();
-		return connection == null ? ResolvedTabs.EMPTY : TabResolver.resolve(layout,
-				connection.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING), connection.registryAccess(), TabResolver::modName);
+		return connection == null ? ResolvedTabs.EMPTY
+				: resolve(layout, connection, connection.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING));
+	}
+
+	private static ResolvedTabs resolve(TabLayout layout, ClientPacketListener connection, List<RecipeHolder<CraftingRecipe>> recipes) {
+		return TabResolver.resolve(layout, recipes, connection.registryAccess(), TabResolver::modName);
 	}
 
 	/** Cheap enough to ask every frame. */
@@ -142,6 +170,8 @@ public final class ClientTabs {
 		craftableItems = null;
 		favorites = Set.of();
 		outdated = false;
+		resolvedLayout = TabLayout.EMPTY;
 		resolved = ResolvedTabs.EMPTY;
+		resolvedWithoutTable = null;
 	}
 }

@@ -98,11 +98,11 @@ final class TabEditorScreen extends OverTableScreen {
 		return new TabEditor(ClientTabs.startDraft(), ClientTabs::resolve, TabPanel.VISIBLE_TABS, TabPanel.VISIBLE_SLOTS);
 	}
 
-	/** Over a table, starts on the recipe selected there and goes back there afterwards. There must be tabs. */
+	/** Over the crafting screen, starts on the recipe selected there and goes back there afterwards. There must be tabs. */
 	static void open(SettingsScreen settings) {
-		Optional<ConsoleCraftingScreen> table = settings.table();
-		TabEditorScreen screen = new TabEditorScreen(table.<Screen>map(crafting -> crafting).orElse(settings));
-		table.ifPresent(crafting -> screen.editor.select(crafting.selectedTab(), crafting.selectedItem()));
+		Optional<ConsoleCraftingScreen> below = settings.craftingScreen();
+		TabEditorScreen screen = new TabEditorScreen(below.<Screen>map(crafting -> crafting).orElse(settings));
+		below.ifPresent(crafting -> screen.editor.select(crafting.selectedTab(), crafting.selectedItem()));
 		screen.showWithSkippedFiles();
 	}
 

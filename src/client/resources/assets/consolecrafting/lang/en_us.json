@@ -8,6 +8,7 @@
   "consolecrafting.screen.kept": "You have one, but it won't be used:",
   "consolecrafting.screen.kept.reason": "damaged, named, enchanted or holds something",
   "consolecrafting.screen.regular_grid": "Regular grid",
+  "consolecrafting.screen.inventory": "Inventory",
   "consolecrafting.screen.settings": "Settings...",
   "consolecrafting.screen.hint.close": "Close",
   "consolecrafting.screen.nothing_selected": "Nothing selected",
@@ -28,6 +29,7 @@
   "consolecrafting.favorites.failed": "Your Favorites could not be changed. The log says why.",
   "consolecrafting.refused.player_cannot_craft": "You can't craft right now",
   "consolecrafting.refused.no_crafting_table": "The crafting table is gone or too far away",
+  "consolecrafting.refused.needs_crafting_table": "You need a crafting table for this right now",
   "consolecrafting.refused.unknown_recipe": "The server doesn't have this recipe",
   "consolecrafting.refused.unsupported_recipe": "This recipe only works in the regular grid",
   "consolecrafting.refused.recipe_locked": "You haven't unlocked this recipe",
@@ -39,7 +41,7 @@
   "consolecrafting.refused.unknown": "The server refused this craft",
   "consolecrafting.settings.title": "Console Crafting Settings",
   "consolecrafting.settings.enabled": "Console crafting screen",
-  "consolecrafting.settings.enabled.description": "When off, crafting tables open the regular crafting grid. To switch it back on, use Mod Menu or the Open Settings key, which you choose in Controls.",
+  "consolecrafting.settings.enabled.description": "When off, crafting tables open the regular crafting grid, and the Open Crafting key opens the inventory. To switch it back on, use Mod Menu or the Open Settings key, which you choose in Controls.",
   "consolecrafting.settings.edit_tabs": "Edit tabs",
   "consolecrafting.settings.edit_tabs.description": "Move recipes around, and make, rename, move or hide tabs.",
   "consolecrafting.settings.edit_tabs.unavailable": "Join a world first. The recipes come from there.",
@@ -182,6 +184,8 @@
   "consolecrafting.new_tab.done": "Made the tab %s. It doesn't show when crafting while it is empty: take something in another tab and bring it here.",
   "consolecrafting.controller.favorite": "Add or Remove Favorite",
   "consolecrafting.controller.favorite.description": "Adds the recipe selected in the console crafting screen to your Favorites, or removes it.",
+  "consolecrafting.controller.crafting.description": "Opens the console crafting screen without a crafting table. If it can't open, this opens the inventory.",
   "key.categories.consolecrafting": "Console Crafting",
+  "key.consolecrafting.crafting": "Open Crafting",
   "key.consolecrafting.settings": "Open Settings"
 }

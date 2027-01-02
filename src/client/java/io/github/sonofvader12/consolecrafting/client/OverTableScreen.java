@@ -9,7 +9,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-/** A screen that may have been opened by way of an open crafting table, which then has to stay open on the server. */
+/** A screen that may lie over the crafting screen, whose crafting table, if it has one, then has to stay open on the server. */
 abstract class OverTableScreen extends Screen {
 	/** Null when opened in the world. */
 	protected final Screen parent;
@@ -21,11 +21,11 @@ abstract class OverTableScreen extends Screen {
 	}
 
 	/** The crafting screen at the bottom of it all, if there is one. */
-	final Optional<ConsoleCraftingScreen> table() {
+	final Optional<ConsoleCraftingScreen> craftingScreen() {
 		if (parent instanceof ConsoleCraftingScreen crafting) {
 			return Optional.of(crafting);
 		}
-		return parent instanceof OverTableScreen screen ? screen.table() : Optional.empty();
+		return parent instanceof OverTableScreen screen ? screen.craftingScreen() : Optional.empty();
 	}
 
 	/** Goes back to where the player came from. */
@@ -45,7 +45,7 @@ abstract class OverTableScreen extends Screen {
 	@Override
 	public void tick() {
 		// The server normally closes this screen itself; this mirrors the safety check of the crafting screens.
-		table().filter(crafting -> !crafting.isStillOpen()).ifPresent(ConsoleCraftingScreen::close);
+		craftingScreen().filter(crafting -> !crafting.isStillOpen()).ifPresent(ConsoleCraftingScreen::close);
 	}
 
 	/** Over an open table the game must keep running, or the server could not close it. */

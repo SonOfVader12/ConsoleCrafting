@@ -1,6 +1,9 @@
 package io.github.sonofvader12.consolecrafting.craft;
 
+import static io.github.sonofvader12.consolecrafting.craft.CraftPlanner.INVENTORY_GRID;
+import static io.github.sonofvader12.consolecrafting.craft.CraftPlanner.TABLE_GRID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.serialization.Codec;
@@ -337,12 +340,12 @@ class CraftPlannerTest {
 
 	@Test
 	void previewPlacesIngredientsInTheThreeByThreeGrid() {
-		List<CraftPlanner.Cell> shaped = CraftPlanner.preview(sticks(), inventory(stack(Items.OAK_PLANKS, 2)));
+		List<CraftPlanner.Cell> shaped = CraftPlanner.preview(sticks(), TABLE_GRID, inventory(stack(Items.OAK_PLANKS, 2)));
 		assertEquals(List.of(0, 3), shaped.stream().map(CraftPlanner.Cell::position).toList());
 
 		Ingredient flint = Ingredient.of(Items.FLINT);
 		List<CraftPlanner.Cell> shapeless = CraftPlanner.preview(
-				shapeless(new ItemStack(Items.STONE), flint, flint, flint, flint), inventory());
+				shapeless(new ItemStack(Items.STONE), flint, flint, flint, flint), TABLE_GRID, inventory());
 		assertEquals(List.of(0, 1, 2, 3), shapeless.stream().map(CraftPlanner.Cell::position).toList());
 	}
 
@@ -353,7 +356,7 @@ class CraftPlannerTest {
 		List<ItemStack> slots = inventory(stack(Items.OAK_PLANKS, 1), stack(Items.BIRCH_PLANKS, 1));
 
 		assertEquals(List.of(Items.BIRCH_PLANKS, Items.OAK_PLANKS, Items.AIR),
-				CraftPlanner.preview(recipe, slots).stream().map(cell -> cell.supplied().getItem()).toList());
+				CraftPlanner.preview(recipe, TABLE_GRID, slots).stream().map(cell -> cell.supplied().getItem()).toList());
 		assertCounts(slots, Map.of(Items.OAK_PLANKS, 1, Items.BIRCH_PLANKS, 1));
 	}
 
@@ -363,11 +366,131 @@ class CraftPlannerTest {
 		CraftingRecipe recipe = shapeless(new ItemStack(Items.BARREL), stick, stick, Ingredient.of(Items.STRING));
 		List<ItemStack> slots = inventory(named(stack(Items.STICK, 5)), stack(Items.STICK, 1));
 
-		List<CraftPlanner.Cell> cells = CraftPlanner.preview(recipe, slots);
+		List<CraftPlanner.Cell> cells = CraftPlanner.preview(recipe, TABLE_GRID, slots);
 
 		assertEquals(List.of(Items.STICK, Items.AIR, Items.AIR), cells.stream().map(cell -> cell.supplied().getItem()).toList());
 		assertEquals(List.of(Items.AIR, Items.STICK, Items.AIR), cells.stream().map(cell -> cell.kept().getItem()).toList());
 		assertTrue(ItemStack.matches(named(stack(Items.STICK, 1)), cells.get(1).kept()));
+	}
+
+	/** Positions are row * gridSize + column, so the second row starts at 2 in the inventory's grid and at 3 in the table's. */
+	@Test
+	void shapedRecipesFitByTheirWidthAndHeight() {
+		assertLayout(List.of(0, 2), List.of(0, 3), dirt("#", "#"));
+		assertLayout(List.of(0, 1), List.of(0, 1), dirt("##"));
+		assertLayout(List.of(0, 1, 2, 3), List.of(0, 1, 3, 4), dirt("##", "##"));
+		assertLayout(List.of(1, 2), List.of(1, 3), dirt(" #", "# "));
+		assertLayout(null, List.of(0, 1, 2), dirt("###"));
+		assertLayout(null, List.of(0, 3, 6), dirt("#", "#", "#"));
+		assertLayout(null, List.of(0, 1, 2, 3, 4, 5, 6, 7, 8), dirt("###", "###", "###"));
+		assertLayout(null, List.of(0, 2), dirt("# #"));
+	}
+
+	@Test
+	void shapelessRecipesFitByTheirNumberOfIngredients() {
+		assertLayout(List.of(0), List.of(0), shapelessDirt(1));
+		assertLayout(List.of(0, 1), List.of(0, 1), shapelessDirt(2));
+		assertLayout(List.of(0, 1, 2), List.of(0, 1, 2), shapelessDirt(3));
+		assertLayout(List.of(0, 1, 2, 3), List.of(0, 1, 2, 3), shapelessDirt(4));
+		assertLayout(null, List.of(0, 1, 2, 3, 4), shapelessDirt(5));
+	}
+
+	@Test
+	void shapelessInputIsTwoByTwoInTheInventoryGrid() {
+		List<ItemStack> slots = inventory(stack(Items.DIRT, 9));
+
+		CraftingInput small = CraftPlanner.plan(shapelessDirt(4), INVENTORY_GRID, slots, null, RegistryAccess.EMPTY).plan().input();
+		CraftingInput big = CraftPlanner.plan(shapelessDirt(4), TABLE_GRID, slots, null, RegistryAccess.EMPTY).plan().input();
+
+		assertEquals(List.of(2, 2), List.of(small.width(), small.height()));
+		assertEquals(List.of(3, 2), List.of(big.width(), big.height()));
+	}
+
+	@Test
+	void inventoryGridReturnsLeftovers() {
+		List<ItemStack> slots = fullInventory(stack(Items.HONEY_BOTTLE, 6), stack(Items.HONEY_BLOCK, 1), stack(Items.GLASS_BOTTLE, 63));
+
+		CraftPlan plan = CraftPlanner.plan(honeyBlock(), INVENTORY_GRID, slots, null, RegistryAccess.EMPTY).plan();
+		List<ItemStack> overflow = plan.applyTo(slots, crafted -> { });
+
+		assertCounts(slots, Map.of(Items.HONEY_BOTTLE, 2, Items.GLASS_BOTTLE, 64, Items.HONEY_BLOCK, 2, Items.DIRT, 33 * 64));
+		assertCounts(overflow, Map.of(Items.GLASS_BOTTLE, 3));
+	}
+
+	@Test
+	void specialRecipesFitNoGrid() {
+		assertFalse(CraftPlanner.fits(new FireworkRocketRecipe(CraftingBookCategory.MISC), INVENTORY_GRID));
+		assertFalse(CraftPlanner.fits(new FireworkRocketRecipe(CraftingBookCategory.MISC), TABLE_GRID));
+	}
+
+	@Test
+	void recipesThatWronglyClaimToFitAreMeasured() {
+		ShapedRecipePattern wide = ShapedRecipePattern.of(Map.of('#', Ingredient.of(Items.DIRT)), "###");
+		CraftingRecipe shaped = new ShapedRecipe("", CraftingBookCategory.MISC, wide, new ItemStack(Items.BARREL)) {
+			@Override
+			public boolean canCraftInDimensions(int width, int height) {
+				return true;
+			}
+		};
+		assertLayout(null, List.of(0, 1, 2), shaped);
+		assertLayout(null, List.of(0, 1, 2, 3, 4), claimsToFitAnywhere(5, true));
+		assertLayout(List.of(0, 1, 2, 3), List.of(0, 1, 2, 3), claimsToFitAnywhere(4, true));
+	}
+
+	/** Nothing tells that such a recipe needs a row of three, so it counts as fitting. Its own check must then refuse it. */
+	@Test
+	void unknownRecipeWithALayoutOfItsOwnIsRefusedWithoutChangingAnything() {
+		CraftingRecipe row = claimsToFitAnywhere(3, false);
+		List<ItemStack> slots = inventory(stack(Items.DIRT, 9));
+
+		assertEquals(CraftStatus.RECIPE_MISMATCH, CraftPlanner.plan(row, INVENTORY_GRID, slots, null, RegistryAccess.EMPTY).status());
+		assertCounts(slots, Map.of(Items.DIRT, 9));
+		assertEquals(CraftStatus.CRAFTED, plan(row, slots).status());
+	}
+
+	/** @param anyShape whether it can also be crafted in other shapes than one row */
+	private static CraftingRecipe claimsToFitAnywhere(int count, boolean anyShape) {
+		return new ShapelessRecipe("", CraftingBookCategory.MISC, new ItemStack(Items.BARREL),
+				NonNullList.withSize(count, Ingredient.of(Items.DIRT))) {
+			@Override
+			public boolean canCraftInDimensions(int width, int height) {
+				return true;
+			}
+
+			@Override
+			public boolean matches(CraftingInput input, Level level) {
+				return super.matches(input, level) && (anyShape || input.height() == 1);
+			}
+		};
+	}
+
+	/** Checks fits, plan and preview together, because they must agree. The expected positions are null if it must not fit. */
+	private static void assertLayout(List<Integer> inInventory, List<Integer> atTable, CraftingRecipe recipe) {
+		for (int gridSize : List.of(INVENTORY_GRID, TABLE_GRID)) {
+			List<Integer> expected = gridSize == INVENTORY_GRID ? inInventory : atTable;
+			List<ItemStack> slots = inventory(stack(Items.DIRT, 20));
+
+			assertEquals(expected != null, CraftPlanner.fits(recipe, gridSize));
+			assertEquals(expected == null ? List.of() : expected,
+					CraftPlanner.preview(recipe, gridSize, slots).stream().map(CraftPlanner.Cell::position).toList());
+			CraftPlanner.Outcome outcome = CraftPlanner.plan(recipe, gridSize, slots, null, RegistryAccess.EMPTY);
+			assertCounts(slots, Map.of(Items.DIRT, 20));
+			if (expected == null) {
+				assertEquals(CraftStatus.UNSUPPORTED_RECIPE, outcome.status());
+			} else {
+				assertEquals(CraftStatus.CRAFTED, outcome.status());
+				assertEquals(List.of(), outcome.plan().applyTo(slots, crafted -> { }));
+				assertCounts(slots, Map.of(Items.DIRT, 20 - expected.size(), Items.BARREL, 1));
+			}
+		}
+	}
+
+	private static CraftingRecipe dirt(String... rows) {
+		return shaped(new ItemStack(Items.BARREL), Map.of('#', Ingredient.of(Items.DIRT)), rows);
+	}
+
+	private static CraftingRecipe shapelessDirt(int count) {
+		return new ShapelessRecipe("", CraftingBookCategory.MISC, new ItemStack(Items.BARREL), NonNullList.withSize(count, Ingredient.of(Items.DIRT)));
 	}
 
 	private static CraftingRecipe sticks() {
@@ -410,7 +533,7 @@ class CraftPlannerTest {
 	}
 
 	private static CraftPlanner.Outcome plan(CraftingRecipe recipe, List<ItemStack> slots) {
-		return CraftPlanner.plan(recipe, slots, null, RegistryAccess.EMPTY);
+		return CraftPlanner.plan(recipe, TABLE_GRID, slots, null, RegistryAccess.EMPTY);
 	}
 
 	private static List<ItemStack> craft(CraftingRecipe recipe, List<ItemStack> slots) {
