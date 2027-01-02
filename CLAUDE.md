@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Milestones 2 to 6 are done: the server-checked craft request, tabs loaded from files and synced from the server, the console screen that shows them, a search by name, a settings menu with an on/off switch, and controller support. Controller support was tested in the dev client with a real Xbox controller; other controllers and remapped buttons are untested. Milestone 7 is partly done: the install guide and release checklist are written, v0.1.0 is released on GitHub and the owner tested it in Prism, but no playtest with two players has been reported. EMI below is planned, not built. Cobblemon 1.8.4 loads in dev runs and game tests, and `EveryRecipeGameTest` checks that every loaded recipe with a fixed result can be crafted.
+Milestones 2 to 6 are done: the server-checked craft request, tabs loaded from files and synced from the server, the console screen that shows them, a search by name, favorites, a tab editor, a settings menu with an on/off switch, and controller support. Controller support, including favorites and the tab editor, was tested in the dev client with a real Xbox controller; other controllers and remapped buttons are untested. Milestone 7 is partly done: the install guide and release checklist are written, v0.1.0 is released on GitHub and the owner tested it in Prism, but no playtest with two players has been reported. EMI below is planned, not built. Cobblemon 1.8.4 loads in dev runs and game tests, and `EveryRecipeGameTest` checks that every loaded recipe with a fixed result can be crafted.
 
 ## Commands
 
@@ -84,7 +84,19 @@ Requests arrive in `network/CraftRequestReceiver`, which applies `CraftLimits` b
 - Refusals are logged and sent at most about once a second per player, so a flood of requests cannot cause a flood of replies.
 - The refusal carries only the position of a `CraftStatus`. Add new values at the end, each with a `consolecrafting.refused.*` message.
 
-The tab side exists in `src/main/.../tabs/`, with no networking or client classes so it can be unit tested: `TabFolder` and `TabParser` read files, `TabLayout` merges by ID, `TabResolver` turns a layout plus recipes into `ResolvedTabs`. `ServerTabSync` sends the layout on join and after `/reload`. `ClientTabs.current()` is what the screen should read. A mixin tells it when recipes arrive, because Fabric API has no event for that in 1.21.1.
+The tab side exists in `src/main/.../tabs/`, with no networking or client classes so it can be unit tested: `TabFolder` and `TabParser` read files, `TabLayout` merges by ID, `TabResolver` turns a layout plus recipes into `ResolvedTabs`. `ServerTabSync` sends the layout on join and after `/reload`. `ClientTabs.current()` is what the screen should read. A mixin tells it when recipes arrive, because Fabric API has no event for that in 1.21.1. When the client runs the server itself (singleplayer or LAN host), `ClientTabs.base()` is the built-in tabs instead of the received layout, because that server reads the player's own files and a reset would bring back the old tab.
+
+Editing tabs is in the same package. The crafting screen uses it for favorites, and the tab editor below for everything else. `TabDraft` holds the edits in memory, `TabWriter` writes the JSON, `TabFiles` changes the files, and `Favorites` toggles an item in the tab `my_favorites` and saves at once. Losing a player's file is the worst that can happen here. Behaviors to keep:
+
+- Write only tabs that differ from their file, or from the base layout if they have no file. A copy of an unchanged server tab would hide the server's later changes.
+- Edits work on `TabDefinition.groups`, but slots are counted as shown. Items without a recipe here, and groups that show nothing, must survive every edit. `TabDraft` and `TabResolver` must leave out the same slots.
+- Before the first write, check every affected file against the content that was read, and prepare all backups and new files. Replace files only in one step (atomic move), without a fallback.
+- Nothing may change a file that cannot be read, or a skipped duplicate. The one exception is `TabFiles.resetEverything`, which moves the duplicates too, because they would come into use.
+- Reset, delete and hide first copy the old file to `config/consolecrafting/tabs-backup/`. Without a backup the file is not touched.
+- Keep JSON fields the mod does not know, and keep links as links.
+- Moving a tab changes only its own `order`. If no number fits, refuse.
+- `my_favorites` only repeats recipes: they also keep their regular or automatic tab, and search points there (`ResolvedTabs.searchOrder`). `ServerTabSync` never sends it, because a LAN host's folder is also the server's.
+- After changing files, call `ClientTabs.refresh()`. Not after a failure: it would take away a tab whose file has just become unreadable.
 
 The screen is in `src/client`: `CraftingScreenSwap` replaces the vanilla crafting table screen as it opens, through a mixin on `Minecraft.setScreen`. It leaves the vanilla screen alone if the server lacks the mod, if there are no tabs, or if another mod opens its own subclass. `ConsoleCraftingScreen` draws and handles input; `TabSelection` in `tabs/` holds what is selected and scrolled, so that it can be unit tested. Behaviors to keep:
 
@@ -102,20 +114,44 @@ Search is part of the same screen. `tabs/RecipeSearch` prepares the names and fi
 - A key or button held while its meaning changes does nothing more until it is released (`HeldKeys.spend`): the Enter that leaves the box must not craft, and the Esc that clears the search must not close the screen. The same happens when the selected recipe disappears under a held Enter.
 - `onClose()` leaves the search first and the table second, because Esc and Controlify's virtual mouse both end there. `close()` always leaves the table.
 - Without matches nothing is selected, so `TabSelection.variant()` can be empty.
-- The tab that the selected result lives in looks selected and is scrolled into view (`TabSelection.litTab`), so that search teaches the layout. A recipe in several places belongs to the first one in tab order, the same one `RecipeSearch` takes. Without matches no tab is lit.
+- The tab that the selected result lives in looks selected and is scrolled into view (`TabSelection.litTab`), so that search teaches the layout. A recipe in several places belongs to the first one in tab order, with Favorites last, the same one `RecipeSearch` takes. Without matches no tab is lit.
 - Clearing the search while browsing the results goes to the selected one in its own tab (`goToResult`). Clearing it while typing, or without matches, returns to the tab, recipe and scrolling from before the search (`leaveSearch`). That place must survive any number of searches and lit tabs, so `tab()` keeps meaning the tab from before the search.
 - Changing the tab leaves the search. Next and previous count from the lit tab, or from the tab before the search if none is lit.
 - The search box must stay the same object when the widgets are rebuilt, because Controlify's keyboard holds on to it.
 - Names are prepared once per set of tabs and language, not for every letter.
 
+Favorites are marked on the same screen: `toggleFavorite()` is the one action behind F, the star and the controller. Behaviors to keep:
+
+- The player stays in the same tab, on the same recipe, with the same scrolling, also during a search (`TabSelection.restoreAfterFavorite`, then `updateResultsAfterFavorite`). Favorites comes and goes as the first tab, which shifts every tab index.
+- Removing a favorite inside Favorites selects its neighbor, and removing the last one goes to the recipe's regular tab. Either way a held Enter must not craft the newly selected recipe.
+- One press toggles once, however long it is held. F held since before the screen opened does nothing: players hold it to swap hands. Movement and inventory keys bound to F win.
+- If a change fails, the screen stays as it is and a message says so where refusals appear. The log has the reason.
+- The star and its hint follow the recipe's name. The name is shortened so that they never reach the "Inventory" label.
+- The star is a character that the default font and Unifont both have, so there is no image for it.
+
 Controller input is in `ConsoleCraftingController`, a Controlify `ScreenProcessor` that `ControlifyIntegration` registers for the console screen. It calls the same package-private actions as the keyboard. Behaviors to keep:
 
-- Use Controlify's own GUI bindings, never fixed buttons, so that remapped buttons and their icons stay correct.
+- Use bindings, never fixed buttons, so that remapped buttons and their icons stay correct. Use Controlify's own GUI bindings where one is free. All of them are in use here, so favorites has a binding of this mod (`ControlifyIntegration.favorite`), with the right stick press as its default.
 - The screen overrides `setInitialFocus` to do nothing. Otherwise Controlify or the keyboard would give a button the focus, which competes with the selected recipe.
 - Buttons act on the press, not on the release like most Controlify screens, so that a button held since before the screen opened does nothing. Holding A repeats about seven times a second.
-- The virtual mouse is off here unless the player turns it on, and then Controlify handles everything except changing tabs.
+- The virtual mouse is off here unless the player turns it on, and then Controlify handles everything except changing tabs. The favorites button is off then, and the star can be clicked.
 - The search button starts typing and opens Controlify's keyboard through `tryOpenKeyboard`. A player can switch that keyboard off in Controlify, and then types on a real one.
-- Hints for actions without a button of their own go beside the tabs (previous and next tab), beside the search box, and between the two bottom buttons (close). Controlify's icons are 16 pixels wide, so at 320x240 only 10 tabs fit between them. The same 10 show without a controller, so that the tabs do not move when the input changes.
+- Hints for actions without a button of their own go beside the tabs (previous and next tab), beside the search box, beside the star, and between the two bottom buttons (close). Controlify's icons are 16 pixels wide, so at 320x240 only 10 tabs fit between them. The same 10 show without a controller, so that the tabs do not move when the input changes.
+
+The tab editor is `TabEditorScreen`, opened from the settings. `tabs/TabEditor` holds what is selected, what is carried and where it would go, so that it can be unit tested; `TabOptionsScreen` and `NewTabScreen` change the tab itself, and `TabEditorController` is its Controlify processor. `TabPanel` draws the panel, tabs and row for both this and the crafting screen. Behaviors to keep:
+
+- Four buttons do everything, and their meaning depends on whether something is carried. Label, hint and action must always change together (`showState`).
+- What is carried stays in the draft until it is put down, so putting it back, a reload or leaving cannot lose it.
+- After every change of meaning, held keys and buttons do nothing until released. Holding Enter or A must never take and put down in turns.
+- Before acting, ask `isSameAsBefore()`: a `/reload` can change the tabs while the editor is open. The draft keeps its edits.
+- Selection is by item, not by recipe, because tab files name items.
+- Tabs without slots exist only here. `TabSelection` must therefore allow them, but `ClientTabs.current()` never has any.
+- From an automatic tab, and into `my_favorites`, it is always a copy (`TabEditor.OnlyCopy`), and the screen says so.
+- Only `save()` writes. Closing in any other way, such as by death, a nether portal or a lost connection, must not.
+- A conflict never overwrites: the player starts again from the files or keeps editing.
+- Messages have three lines at 320x240. Shorten names from files with `TabTexts.shortName`.
+
+All screens that can lie over an open table extend `OverTableScreen`: they do not pause the game then, close when the table does, and ignore keys held since before they opened. `QuestionScreen` asks; its last answer is the one for Esc and B, so that one must be harmless.
 
 The settings are in `src/main/.../settings/`: `Settings` reads and writes `config/consolecrafting/settings.json`. It sits in common code only so that it can be unit tested; only the client may use it, through `ConsoleCraftingClient.settings()`. `SettingsScreen` opens from a button on the console screen, a key that is unbound by default (`SettingsKey`), and Mod Menu. Behaviors to keep:
 
@@ -147,8 +183,8 @@ Each tab is one JSON file in `config/consolecrafting/tabs/`; adding a tab must n
 - Never write the built-in default tabs into a player's config folder. Those copies would count as overrides and hide every server's layout.
 - Each group is one slot whose variants the player scrolls through.
 - Entries name the crafted **item**, not a recipe ID; every recipe for that item appears.
-- Recipes no file lists go to an automatic tab named after their mod, so nothing becomes uncraftable.
-- A file with an error is skipped and logged. The tab it would have replaced stays; otherwise its recipes fall back to the automatic tab. If two files share an `id`, the first file name wins.
+- Recipes that no tab except `my_favorites` lists go to an automatic tab named after their mod, so nothing becomes uncraftable.
+- A file with an error is skipped and logged. The tab it would have replaced stays; otherwise its recipes fall back to the automatic tab. If two files share an `id`, the first file name wins, and the other comes into use when that file is removed.
 - Items that do not exist are not errors, so one layout works with and without a mod.
 - Recipes with no fixed result (e.g. firework variants) are left out, because the server rejects them.
 
@@ -162,4 +198,4 @@ Each tab is one JSON file in `config/consolecrafting/tabs/`; adding a tab must n
 6. Controller navigation (done)
 7. Package for friends: install guide (`docs/installing.md`) and release checklist (`docs/release-checklist.md`) (done); v0.1.0 released and tried in Prism (done); playtest with two players by following the checklist (to do)
 
-Stretch goals, in order: search (done), an in-game tab editor that saves to the same config files, EMI integration.
+Stretch goals, in order: search (done), an in-game tab editor that saves to the same config files (done), EMI integration.

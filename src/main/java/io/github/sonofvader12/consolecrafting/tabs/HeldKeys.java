@@ -29,6 +29,13 @@ public final class HeldKeys {
 		spent.addAll(held);
 	}
 
+	/** The same for one held key, whose action must not repeat. */
+	public void spend(int key) {
+		if (held.contains(key)) {
+			spent.add(key);
+		}
+	}
+
 	public void clear() {
 		held.clear();
 		spent.clear();

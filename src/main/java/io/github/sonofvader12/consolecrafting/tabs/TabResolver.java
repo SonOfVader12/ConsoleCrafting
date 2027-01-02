@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -34,7 +35,7 @@ public final class TabResolver {
 		List<ResolvedTabs.Tab> tabs = new ArrayList<>();
 
 		List<TabDefinition> ordered = layout.tabs().stream()
-				.sorted(Comparator.comparingInt(TabDefinition::order).thenComparing(TabDefinition::id))
+				.sorted(TabLayout.ORDER)
 				.toList();
 		for (TabDefinition tab : ordered) {
 			List<ResolvedTabs.Slot> slots = new ArrayList<>();
@@ -47,7 +48,10 @@ public final class TabResolver {
 						ConsoleCrafting.LOGGER.debug("Tab {} lists {}, which has no crafting recipe here", tab.id(), itemId);
 						continue;
 					}
-					listed.add(item);
+					// Favorites only repeats recipes, so each keeps its regular place as well.
+					if (!tab.id().equals(Favorites.TAB_ID)) {
+						listed.add(item);
+					}
 					variants.addAll(found);
 				}
 				if (!variants.isEmpty()) {
@@ -64,6 +68,11 @@ public final class TabResolver {
 		variantsByItem.keySet().removeAll(listed);
 		tabs.addAll(automaticTabs(variantsByItem, modNames));
 		return new ResolvedTabs(List.copyOf(tabs));
+	}
+
+	/** The items that a tab can show here. {@link #resolve} leaves out any others that a tab lists. */
+	public static Set<ResourceLocation> craftableItems(Collection<RecipeHolder<CraftingRecipe>> recipes, HolderLookup.Provider registries) {
+		return variantsByItem(recipes, registries).keySet().stream().map(BuiltInRegistries.ITEM::getKey).collect(Collectors.toSet());
 	}
 
 	public static String modName(String namespace) {

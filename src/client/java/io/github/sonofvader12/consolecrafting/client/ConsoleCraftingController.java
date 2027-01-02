@@ -34,6 +34,7 @@ final class ConsoleCraftingController extends ScreenProcessor<ConsoleCraftingScr
 	private boolean justSwitchedInput;
 	/** Controlify's on-screen keyboard is a screen of its own, which was opened on top of this one. */
 	private boolean keyboardOpened;
+	private boolean favoriteHeld;
 
 	ConsoleCraftingController(ConsoleCraftingScreen screen) {
 		super(screen);
@@ -105,6 +106,13 @@ final class ConsoleCraftingController extends ScreenProcessor<ConsoleCraftingScr
 			screen.startTyping();
 			openKeyboard(controller);
 		}
+
+		InputBinding favorite = ControlifyIntegration.favorite().on(controller);
+		// A switch of input while it is held would otherwise count as another press, and undo the first.
+		if (favorite.justPressed() || !favoriteHeld && isPressed(favorite)) {
+			screen.toggleFavorite();
+		}
+		favoriteHeld = favorite.digitalNow();
 	}
 
 	/** @return false if the player has switched the on-screen keyboard off, and types on a real one */
@@ -144,6 +152,9 @@ final class ConsoleCraftingController extends ScreenProcessor<ConsoleCraftingScr
 		}
 		justSwitchedInput = true;
 		keyboardOpened = false;
+		if (!mode.isController()) {
+			screen.reserveFavoriteHint(false);
+		}
 	}
 
 	// --- Hints ---
@@ -164,10 +175,14 @@ final class ConsoleCraftingController extends ScreenProcessor<ConsoleCraftingScr
 	/** The actions without a button of their own. Controlify calls this with mouse and keyboard too. */
 	@Override
 	protected void render(ControllerEntity controller, GuiGraphics graphics, float partialTick, Optional<VirtualMouseHandler> virtualMouse) {
-		if (!Controlify.instance().currentInputMode().isController() || virtualMouse.isPresent()
-				|| !controller.settings().generic.guide.showScreenGuides) {
+		boolean shown = Controlify.instance().currentInputMode().isController() && virtualMouse.isEmpty()
+				&& controller.settings().generic.guide.showScreenGuides;
+		InputBinding favorite = ControlifyIntegration.favorite().on(controller);
+		screen.reserveFavoriteHint(shown && !favorite.isUnbound());
+		if (!shown) {
 			return;
 		}
+		screen.favoriteHintArea().ifPresent(area -> drawHint(graphics, area, favorite, Component.empty()));
 		drawHint(graphics, screen.previousTabHintArea(), ControlifyBindings.GUI_PREV_TAB.on(controller), Component.empty());
 		drawHint(graphics, screen.nextTabHintArea(), ControlifyBindings.GUI_NEXT_TAB.on(controller), Component.empty());
 		drawHint(graphics, screen.searchHintArea(), ControlifyBindings.GUI_ABSTRACT_ACTION_3.on(controller), Component.empty());

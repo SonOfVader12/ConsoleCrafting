@@ -89,6 +89,16 @@ class RecipeSearchTest {
 		assertEquals("[[Torch], [Soul Torch]]", found(search, "torch"));
 	}
 
+	/** The first place of a recipe is where the results show it, and Favorites comes first among the tabs. */
+	@Test
+	void favoritesDoNotReplaceTheRegularPlace() {
+		ResolvedTabs.Tab favorites = new ResolvedTabs.Tab("my_favorites", "F", null, false, List.of(slot("Oak Planks"), slot("Oak Only Here")));
+		RecipeSearch search = search(favorites, tab(slot("Oak Stairs")), tab(slot("Oak Planks", "Birch Planks")));
+
+		assertEquals("[[Oak Stairs], [Oak Planks], [Oak Only Here]]", found(search, "oak"));
+		assertEquals("[[Oak Planks, Birch Planks]]", found(search, "planks"));
+	}
+
 	@Test
 	void recipesForTheSameItemAllShow() {
 		RecipeSearch search = new RecipeSearch(tabs(tab(slot("Stick from planks", "Stick from bamboo"))), variant -> "Stick");

@@ -18,7 +18,10 @@ class TabFolderTest {
 
 	@Test
 	void missingFolderHasNoTabs() {
-		assertEquals(new TabFolder(List.of(), List.of()), TabFolder.read(folder.resolve("absent")));
+		TabFolder read = TabFolder.read(folder.resolve("absent"));
+
+		assertEquals(List.of(), read.tabs());
+		assertEquals(List.of(), read.problems());
 	}
 
 	@Test

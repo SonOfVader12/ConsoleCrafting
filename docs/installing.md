@@ -41,7 +41,11 @@ Don't unzip the `.jar` files. If you are given a file ending in `-sources.jar`, 
 
 ### Your own tabs (optional)
 
-The mod has built-in tabs, so you can skip this. To change them, create the folder `config/consolecrafting/tabs/` on the server and add one `.json` file per tab; the [README](../README.md#custom-tabs) shows the format. Run `/reload` afterwards. Players get the server's tabs by themselves and don't need to copy any files.
+The mod has built-in tabs, so you can skip this. To change them for everyone, create the folder `config/consolecrafting/tabs/` on the server and add one `.json` file per tab; the [README](../README.md#custom-tab-files) shows the format. Run `/reload` afterwards. Players get the server's tabs by themselves and don't need to copy any files.
+
+You can also make the tabs in the game: [edit them](../README.md#editing-tabs-in-the-game) in singleplayer, then copy the files from `config/consolecrafting/tabs/` in your game folder to the same folder on the server. Leave out `my_favorites.json`, which the server ignores.
+
+Each player can edit the tabs for themselves. Their versions win over the server's, so they don't see later changes to those tabs until they reset them.
 
 ## If only one side has the mod
 

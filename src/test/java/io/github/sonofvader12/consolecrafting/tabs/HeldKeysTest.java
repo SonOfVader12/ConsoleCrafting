@@ -39,6 +39,21 @@ class HeldKeysTest {
 	}
 
 	@Test
+	void oneKeyCanBeSpentWhileAnotherGoesOn() {
+		keys.press(ENTER);
+		keys.press(SLASH);
+		keys.spend(SLASH);
+		assertFalse(keys.press(SLASH));
+		assertTrue(keys.press(ENTER));
+		keys.release(SLASH);
+		assertTrue(keys.press(SLASH));
+
+		keys.release(SLASH);
+		keys.spend(SLASH);
+		assertTrue(keys.press(SLASH), "a key that is not held cannot be spent");
+	}
+
+	@Test
 	void clearForgetsEverything() {
 		keys.press(ENTER);
 		keys.spend();
