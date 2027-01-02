@@ -1,6 +1,7 @@
 package io.github.sonofvader12.consolecrafting.tabs;
 
 import io.github.sonofvader12.consolecrafting.ConsoleCrafting;
+import io.github.sonofvader12.consolecrafting.craft.CraftPlanner;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -68,6 +69,15 @@ public final class TabResolver {
 		variantsByItem.keySet().removeAll(listed);
 		tabs.addAll(automaticTabs(variantsByItem, modNames));
 		return new ResolvedTabs(List.copyOf(tabs));
+	}
+
+	/**
+	 * The recipes to give {@link #resolve} for a screen with a smaller grid, such as {@link CraftPlanner#INVENTORY_GRID}.
+	 * Filtering them first is what makes tabs, variants and automatic tabs leave out the rest. The tab editor must not
+	 * use this: it shows every recipe.
+	 */
+	public static List<RecipeHolder<CraftingRecipe>> recipesThatFit(Collection<RecipeHolder<CraftingRecipe>> recipes, int gridSize) {
+		return recipes.stream().filter(holder -> CraftPlanner.fits(holder.value(), gridSize)).toList();
 	}
 
 	/** The items that a tab can show here. {@link #resolve} leaves out any others that a tab lists. */

@@ -12,7 +12,10 @@ import net.minecraft.world.level.Level;
 
 /** Works out a craft without changing anything. Knows nothing about players, menus or networking. */
 public final class CraftPlanner {
-	private static final int GRID_SIZE = 3;
+	/** The width and height of the crafting table's grid. */
+	public static final int TABLE_GRID = 3;
+	/** The width and height of the grid in the player's inventory. */
+	public static final int INVENTORY_GRID = 2;
 
 	private CraftPlanner() {
 	}
@@ -25,9 +28,10 @@ public final class CraftPlanner {
 	}
 
 	/**
-	 * One filled cell of the 3x3 grid, for display.
+	 * One filled cell of the grid, for display.
 	 *
-	 * @param position index into the 3x3 grid, row by row
+	 * @param position index into the grid that was asked for, row by row: {@code row * gridSize + column}. So the
+	 *                 first cell of the second row is 3 in the table's grid and 2 in the inventory's
 	 * @param supplied the item that would be used, or empty if there is none to use
 	 * @param kept     if nothing is supplied, a matching item the player has but that is never used, such as a named one
 	 */
@@ -36,9 +40,9 @@ public final class CraftPlanner {
 
 	/** Where a recipe's ingredients go, using only as much of the grid as it needs. */
 	private record Layout(int width, int height, List<Ingredient> needed, List<Integer> neededAt) {
-		/** @return null if the recipe cannot be laid out on a crafting table */
-		private static Layout of(CraftingRecipe recipe) {
-			if (recipe.isSpecial() || !recipe.canCraftInDimensions(GRID_SIZE, GRID_SIZE)) {
+		/** @return null if the recipe cannot be laid out in a grid of this width and height */
+		private static Layout of(CraftingRecipe recipe, int gridSize) {
+			if (recipe.isSpecial() || !recipe.canCraftInDimensions(gridSize, gridSize)) {
 				return null;
 			}
 
@@ -51,8 +55,8 @@ public final class CraftPlanner {
 			} else {
 				// Unknown mod recipe types land here too; recipe.matches() in plan() rejects them if position matters.
 				layout = layout.stream().filter(ingredient -> !ingredient.isEmpty()).toList();
-				width = Math.min(layout.size(), GRID_SIZE);
-				height = Math.ceilDiv(layout.size(), GRID_SIZE);
+				width = Math.min(layout.size(), gridSize);
+				height = Math.ceilDiv(layout.size(), gridSize);
 			}
 
 			List<Ingredient> needed = new ArrayList<>();
@@ -63,16 +67,25 @@ public final class CraftPlanner {
 					neededAt.add(position);
 				}
 			}
-			if (needed.isEmpty() || width > GRID_SIZE || height > GRID_SIZE || layout.size() > width * height) {
+			// Checked although the recipe said that it fits, because a mod's recipe may be wrong about that.
+			if (needed.isEmpty() || width > gridSize || height > gridSize || layout.size() > width * height) {
 				return null;
 			}
 			return new Layout(width, height, needed, neededAt);
 		}
 	}
 
-	/** Shows which ingredients {@code slots} can supply. Empty if the recipe is unsupported. */
-	public static List<Cell> preview(CraftingRecipe recipe, List<ItemStack> slots) {
-		Layout layout = Layout.of(recipe);
+	/**
+	 * Whether a recipe can be laid out in a grid of this width and height. False for special recipes. The server and
+	 * the tabs both ask this, so that the screen never offers a recipe that the server refuses for its size.
+	 */
+	public static boolean fits(CraftingRecipe recipe, int gridSize) {
+		return Layout.of(recipe, gridSize) != null;
+	}
+
+	/** Shows which ingredients {@code slots} can supply. Empty if the recipe is unsupported or does not fit the grid. */
+	public static List<Cell> preview(CraftingRecipe recipe, int gridSize, List<ItemStack> slots) {
+		Layout layout = Layout.of(recipe, gridSize);
 		if (layout == null) {
 			return List.of();
 		}
@@ -82,15 +95,16 @@ public final class CraftPlanner {
 			int position = layout.neededAt().get(i);
 			Ingredient ingredient = layout.needed().get(i);
 			boolean missing = slotFor[i] == IngredientMatcher.UNASSIGNED;
-			cells.add(new Cell(position / layout.width() * GRID_SIZE + position % layout.width(), ingredient,
+			cells.add(new Cell(position / layout.width() * gridSize + position % layout.width(), ingredient,
 					missing ? ItemStack.EMPTY : slots.get(slotFor[i]).copyWithCount(1),
 					missing ? IngredientMatcher.findProtected(ingredient, slots).copyWithCount(1) : ItemStack.EMPTY));
 		}
 		return cells;
 	}
 
-	public static Outcome plan(CraftingRecipe recipe, List<ItemStack> slots, Level level, HolderLookup.Provider registries) {
-		Layout layout = Layout.of(recipe);
+	/** @param gridSize the width and height of the grid, such as {@link #TABLE_GRID} */
+	public static Outcome plan(CraftingRecipe recipe, int gridSize, List<ItemStack> slots, Level level, HolderLookup.Provider registries) {
+		Layout layout = Layout.of(recipe, gridSize);
 		if (layout == null) {
 			return Outcome.failed(CraftStatus.UNSUPPORTED_RECIPE);
 		}

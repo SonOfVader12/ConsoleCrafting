@@ -10,8 +10,11 @@ import dev.isxander.controlify.controller.ControllerEntity;
 import dev.isxander.controlify.screenop.ScreenProcessor;
 import dev.isxander.controlify.utils.HoldRepeatHelper;
 import dev.isxander.controlify.virtualmouse.VirtualMouseHandler;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -19,6 +22,7 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.navigation.ScreenDirection;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Turns controller input into the screen's own actions. Controlify still decides what each button is bound to, how
@@ -31,10 +35,10 @@ final class ConsoleCraftingController extends ScreenProcessor<ConsoleCraftingScr
 
 	/** About seven crafts a second while held, far below the server's limit. */
 	private final HoldRepeatHelper craftRepeat = createHoldRepeatHelper();
-	private boolean justSwitchedInput;
+	/** The buttons whose press switched the input to the controller. */
+	private final Set<ResourceLocation> switchedInput = new HashSet<>();
 	/** Controlify's on-screen keyboard is a screen of its own, which was opened on top of this one. */
 	private boolean keyboardOpened;
-	private boolean favoriteHeld;
 
 	ConsoleCraftingController(ConsoleCraftingScreen screen) {
 		super(screen);
@@ -48,12 +52,23 @@ final class ConsoleCraftingController extends ScreenProcessor<ConsoleCraftingScr
 			screen.stopTyping();
 		}
 		super.onControllerUpdate(controller);
-		justSwitchedInput = false;
+		switchedInput.clear();
 	}
 
 	/** Controlify uses up the tick of a press that switches from mouse or keyboard to controller, so it is caught a tick late. */
 	private boolean isPressed(InputBinding binding) {
-		return binding.justPressed() || justSwitchedInput && binding.digitalNow();
+		return binding.justPressed() || switchedInput.contains(binding.id());
+	}
+
+	/**
+	 * A button that is only still held when the input switches does not count as pressed: it may be the one that opened
+	 * this screen, or have had its effect already.
+	 */
+	private void rememberPresses(ControllerEntity controller) {
+		Stream.of(ControlifyBindings.GUI_PRESS, ControlifyBindings.GUI_BACK, ControlifyBindings.GUI_ABSTRACT_ACTION_1,
+				ControlifyBindings.GUI_ABSTRACT_ACTION_2, ControlifyBindings.GUI_ABSTRACT_ACTION_3, ControlifyBindings.GUI_NEXT_TAB,
+				ControlifyBindings.GUI_PREV_TAB, ControlifyIntegration.favorite())
+				.map(supplier -> supplier.on(controller)).filter(InputBinding::justPressed).map(InputBinding::id).forEach(switchedInput::add);
 	}
 
 	/** Moves the selection where other screens would move the focus. */
@@ -107,12 +122,9 @@ final class ConsoleCraftingController extends ScreenProcessor<ConsoleCraftingScr
 			openKeyboard(controller);
 		}
 
-		InputBinding favorite = ControlifyIntegration.favorite().on(controller);
-		// A switch of input while it is held would otherwise count as another press, and undo the first.
-		if (favorite.justPressed() || !favoriteHeld && isPressed(favorite)) {
+		if (isPressed(ControlifyIntegration.favorite().on(controller))) {
 			screen.toggleFavorite();
 		}
-		favoriteHeld = favorite.digitalNow();
 	}
 
 	/** @return false if the player has switched the on-screen keyboard off, and types on a real one */
@@ -150,9 +162,11 @@ final class ConsoleCraftingController extends ScreenProcessor<ConsoleCraftingScr
 		if (!screen.isTyping()) {
 			screen.setFocused(null);
 		}
-		justSwitchedInput = true;
+		switchedInput.clear();
 		keyboardOpened = false;
-		if (!mode.isController()) {
+		if (mode.isController()) {
+			Controlify.instance().getCurrentController().ifPresent(this::rememberPresses);
+		} else {
 			screen.reserveFavoriteHint(false);
 		}
 	}

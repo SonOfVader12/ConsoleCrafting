@@ -9,6 +9,7 @@
     "fabric-gametest": [
       "io.github.sonofvader12.consolecrafting.gametest.CraftRequestGameTest",
       "io.github.sonofvader12.consolecrafting.gametest.EveryRecipeGameTest",
+      "io.github.sonofvader12.consolecrafting.gametest.InventoryCraftGameTest",
       "io.github.sonofvader12.consolecrafting.gametest.TabsGameTest"
     ]
   },

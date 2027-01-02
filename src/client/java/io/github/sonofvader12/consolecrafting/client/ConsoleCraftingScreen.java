@@ -27,6 +27,7 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.MenuAccess;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.locale.Language;
@@ -35,6 +36,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -44,8 +46,10 @@ import org.lwjgl.glfw.GLFW;
  * Tabs on top, a row of recipes whose variants scroll up and down, and below that the ingredients and inventory.
  * Search results from every tab can take the place of the row, and then the tab of the selected one is raised.
  * Only asks the server to craft; what it shows as craftable is a prediction.
+ *
+ * <p>Also opens without a crafting table, for the recipes that fit the inventory's smaller grid.
  */
-public class ConsoleCraftingScreen extends Screen implements MenuAccess<CraftingMenu> {
+public class ConsoleCraftingScreen extends Screen implements MenuAccess<AbstractContainerMenu> {
 	private static final ResourceLocation CRAFTING_TABLE = ResourceLocation.withDefaultNamespace("textures/gui/container/crafting_table.png");
 	private static final int WIDTH = TabPanel.WIDTH;
 	private static final int HEIGHT = TabPanel.HEIGHT;
@@ -90,9 +94,11 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	private static final int MESSAGE_COLOR = 0xFFFF9090;
 	private static final int MESSAGE_BACKGROUND = 0xFF200000;
 
-	private static String lastTab = "";
+	/** By grid size, because without a table some tabs are missing. */
+	private static final Map<Integer, String> LAST_TABS = new HashMap<>();
 
-	private final CraftingMenu menu;
+	private final AbstractContainerMenu menu;
+	private final int gridSize;
 	private final Map<ResourceLocation, CraftStatus> statuses = new HashMap<>();
 	private List<ItemStack> knownInventory = List.of();
 	private ResolvedTabs knownTabs;
@@ -124,14 +130,20 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	/** Extra tooltip lines about the hovered ingredient. */
 	private List<Component> hoveredProblem = List.of();
 
-	ConsoleCraftingScreen(CraftingMenu menu, Component title) {
+	/** @param menu an open crafting table's, or the player's own inventory to craft without one */
+	ConsoleCraftingScreen(AbstractContainerMenu menu, Component title) {
 		super(title);
 		this.menu = menu;
+		gridSize = menu instanceof CraftingMenu ? CraftPlanner.TABLE_GRID : CraftPlanner.INVENTORY_GRID;
 	}
 
 	@Override
-	public CraftingMenu getMenu() {
+	public AbstractContainerMenu getMenu() {
 		return menu;
+	}
+
+	boolean isAtTable() {
+		return gridSize == CraftPlanner.TABLE_GRID;
 	}
 
 	@Override
@@ -141,7 +153,7 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		top = panel.top;
 		craftButton = addRenderableWidget(Button.builder(Component.empty(), button -> requestCraft())
 				.bounds(left + GRID_X, top + 149, 114, 18).build());
-		regularGridButton = addRenderableWidget(Button.builder(Component.translatable("consolecrafting.screen.regular_grid"),
+		regularGridButton = addRenderableWidget(Button.builder(Component.translatable("consolecrafting.screen." + (isAtTable() ? "regular_grid" : "inventory")),
 				button -> openRegularGrid()).bounds(left + WIDTH - BOTTOM_BUTTON_WIDTH, top + HEIGHT + 4, BOTTOM_BUTTON_WIDTH, 20).build());
 		settingsButton = addRenderableWidget(Button.builder(Component.translatable("consolecrafting.screen.settings"),
 				button -> openSettings()).bounds(left, top + HEIGHT + 4, BOTTOM_BUTTON_WIDTH, 20).build());
@@ -185,11 +197,15 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 				heldKeys.press(key);
 			}
 		}
+		if (CraftingKey.isHeld()) {
+			heldKeys.press(CraftingKey.code());
+		}
 		heldKeys.spend();
 	}
 
+	/** Without a table, the inventory. */
 	void openRegularGrid() {
-		onceOnTop(() -> CraftingScreenSwap.openVanilla(menu, title));
+		onceOnTop(() -> CraftingScreenSwap.openVanilla(this));
 	}
 
 	void openSettings() {
@@ -258,15 +274,16 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		return panel.nextTabHintArea();
 	}
 
-	/** @return false once the table was closed by the server, or the player died or was replaced */
+	/** @return false once the table or this screen was closed, or the player died or was replaced */
 	boolean isStillOpen() {
-		return minecraft.player.isAlive() && !minecraft.player.isRemoved() && minecraft.player.containerMenu == menu;
+		LocalPlayer player = Minecraft.getInstance().player;
+		return player.isAlive() && !player.isRemoved() && player.containerMenu == menu && (isAtTable() || CraftingScreenSwap.isTracked(this));
 	}
 
 	@Override
 	public void tick() {
-		if (!minecraft.player.isAlive() || minecraft.player.isRemoved()) {
-			minecraft.player.closeContainer();
+		if (!minecraft.player.isAlive() || minecraft.player.isRemoved() || !isAtTable() && !isStillOpen()) {
+			close();
 			return;
 		}
 		refresh();
@@ -310,16 +327,21 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 
 		TabSelection earlier = selection;
 		Optional<ResourceLocation> earlierRecipe = earlier == null ? Optional.empty() : selectedRecipe();
-		ResolvedTabs tabs = ClientTabs.current();
+		ResolvedTabs tabs = isAtTable() ? ClientTabs.current() : ClientTabs.currentWithoutTable();
 		boolean tabsChanged = tabs != knownTabs;
 		if (tabsChanged) {
 			if (tabs.tabs().isEmpty()) {
+				if (!isAtTable() && selection != null) {
+					// A reload can leave nothing that fits. What is on show stays, but cannot be crafted any more.
+					statuses.clear();
+					showSelected();
+				}
 				return;
 			}
 			knownTabs = tabs;
 			statuses.clear();
 			selection = new TabSelection(tabs, TabPanel.VISIBLE_TABS, TabPanel.VISIBLE_SLOTS, this::isCraftable);
-			selection.selectTab(lastTab);
+			selection.selectTab(LAST_TABS.getOrDefault(gridSize, ""));
 			if (earlier != null && favoriteChanged) {
 				selection.restoreAfterFavorite(earlier);
 			} else if (earlier != null) {
@@ -368,7 +390,7 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		}
 		ResolvedTabs.Variant variant = selection.variant().get();
 		CraftingRecipe recipe = recipe(variant);
-		ingredients = recipe == null ? List.of() : CraftPlanner.preview(recipe, knownInventory);
+		ingredients = recipe == null ? List.of() : CraftPlanner.preview(recipe, gridSize, knownInventory);
 		CraftStatus status = status(variant);
 		craftButton.active = status == CraftStatus.CRAFTED;
 		craftButton.setMessage(Component.translatable("consolecrafting.screen." + switch (status) {
@@ -381,7 +403,7 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	}
 
 	private void selectionChanged() {
-		lastTab = selection.tab().id();
+		LAST_TABS.put(gridSize, selection.tab().id());
 		showSelected();
 		triggerImmediateNarration(true);
 	}
@@ -404,14 +426,18 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 			if (minecraft.player.getDoLimitedCrafting() && !minecraft.player.getRecipeBook().contains(id)) {
 				return CraftStatus.RECIPE_LOCKED;
 			}
-			return CraftPlanner.plan(recipe, knownInventory, minecraft.level, minecraft.level.registryAccess()).status();
+			return CraftPlanner.plan(recipe, gridSize, knownInventory, minecraft.level, minecraft.level.registryAccess()).status();
 		});
 	}
 
 	private void requestCraft() {
 		selection.variant().filter(this::isCraftable).ifPresent(variant -> {
 			requested = variant;
-			CraftRequestSender.requestCraft(variant.recipeId());
+			if (isAtTable()) {
+				CraftRequestSender.requestCraft(variant.recipeId());
+			} else {
+				CraftRequestSender.requestCraftWithoutTable(variant.recipeId());
+			}
 		});
 	}
 
@@ -449,7 +475,7 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 	private void favoriteChanged(String result) {
 		refresh(true);
 		// The tab is another one if that was the last favorite.
-		lastTab = selection.tab().id();
+		LAST_TABS.put(gridSize, selection.tab().id());
 		announce(Component.translatable(result));
 	}
 
@@ -555,6 +581,9 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		if (key == InputConstants.KEY_F && isShortcut(modifiers)) {
 			searchBox.moveCursorToEnd(false);
 			startTyping();
+		} else if (CraftingKey.KEY.matches(key, scanCode)) {
+			// Before the others, so that the key that opens this screen closes it whatever it is.
+			close();
 		} else if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER || key == InputConstants.KEY_SPACE) {
 			requestCraftWithSound();
 		} else if (key == InputConstants.KEY_TAB) {
@@ -630,6 +659,11 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 
 	@Override
 	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		// Without the left button nothing here could be clicked.
+		if (button != InputConstants.MOUSE_BUTTON_LEFT && CraftingKey.KEY.matchesMouse(button)) {
+			close();
+			return true;
+		}
 		if (!searchBox.isMouseOver(mouseX, mouseY)) {
 			stopTyping();
 		} else if (button == InputConstants.MOUSE_BUTTON_LEFT) {
@@ -740,9 +774,14 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		}
 	}
 
-	/** Leaves the table. */
+	/** Leaves the table, or the inventory's grid. */
 	void close() {
-		minecraft.player.closeContainer();
+		if (isAtTable() || CraftingScreenSwap.isTracked(this) || minecraft.player.hasContainerOpen()) {
+			minecraft.player.closeContainer();
+		} else {
+			// Closed before, and the server was told then.
+			minecraft.setScreen(null);
+		}
 	}
 
 	@Override
@@ -881,12 +920,16 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 		starArea().ifPresent(star -> graphics.drawString(font, isSelectedFavorite() ? FAVORITE : NOT_FAVORITE, star.left() + 1, top + NAME_Y,
 				isSelectedFavorite() ? FAVORITE_COLOR : TEXT_COLOR, false));
 
-		for (int position = 0; position < 9; position++) {
-			graphics.blitSprite(TabPanel.SLOT, left + GRID_X + position % 3 * SLOT_SIZE, top + GRID_Y + position / 3 * SLOT_SIZE, SLOT_SIZE, SLOT_SIZE);
+		// A smaller grid goes in the middle of the room for the larger one, and the rest moves as much closer.
+		int inset = (CraftPlanner.TABLE_GRID - gridSize) * SLOT_SIZE / 2;
+		int gridX = left + GRID_X + inset;
+		int gridY = top + GRID_Y + inset;
+		for (int position = 0; position < gridSize * gridSize; position++) {
+			graphics.blitSprite(TabPanel.SLOT, gridX + position % gridSize * SLOT_SIZE, gridY + position / gridSize * SLOT_SIZE, SLOT_SIZE, SLOT_SIZE);
 		}
 		for (CraftPlanner.Cell cell : ingredients) {
-			int x = left + GRID_X + cell.position() % 3 * SLOT_SIZE;
-			int y = top + GRID_Y + cell.position() / 3 * SLOT_SIZE;
+			int x = gridX + cell.position() % gridSize * SLOT_SIZE;
+			int y = gridY + cell.position() / gridSize * SLOT_SIZE;
 			boolean missing = cell.supplied().isEmpty();
 			ItemStack shown = !missing ? cell.supplied() : cell.kept().isEmpty() ? exampleOf(cell) : cell.kept();
 			if (missing) {
@@ -902,8 +945,8 @@ public class ConsoleCraftingScreen extends Screen implements MenuAccess<Crafting
 			}
 		}
 
-		graphics.blit(CRAFTING_TABLE, left + GRID_X + 59, top + GRID_Y + 20, 90, 35, 22, 15);
-		int resultX = left + GRID_X + 86;
+		graphics.blit(CRAFTING_TABLE, left + GRID_X + 59 - inset, top + GRID_Y + 20, 90, 35, 22, 15);
+		int resultX = left + GRID_X + 86 - inset;
 		int resultY = top + GRID_Y + 14;
 		graphics.blit(CRAFTING_TABLE, resultX, resultY, 119, 30, 26, 26);
 		graphics.renderItem(result, resultX + 5, resultY + 5);

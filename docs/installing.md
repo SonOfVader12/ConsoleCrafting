@@ -32,6 +32,8 @@ Get the builds for **Fabric** and **1.21.1**. You don't need to install these yo
 
 Don't unzip the `.jar` files. If you are given a file ending in `-sources.jar`, it is the wrong one.
 
+To craft small recipes without a table, [choose a key for it](../README.md#crafting-without-a-table).
+
 ## Server
 
 1. Stop the server and back it up.
@@ -53,7 +55,8 @@ Each player can edit the tabs for themselves. Their versions win over the server
 | --- | --- |
 | The server has it, a player doesn't | The player can join and gets the regular crafting grid |
 | A player has it, the server doesn't | The player can join and gets the regular crafting grid |
-| Both have it, in different versions | Untested, and nothing warns you. Use the same version |
+| Both have it, in different versions | Mostly untested, and nothing warns you. Use the same version |
+| The server's version is too old for crafting without a table | The Open Crafting key opens the inventory. Crafting tables work as before |
 
 ## Updating
 

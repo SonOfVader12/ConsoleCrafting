@@ -1,0 +1,6 @@
+{
+  "defaults": {
+    "consolecrafting:crafting": { "button": "controlify:button/west" },
+    "controlify:swap_hands": { "type": "empty" }
+  }
+}

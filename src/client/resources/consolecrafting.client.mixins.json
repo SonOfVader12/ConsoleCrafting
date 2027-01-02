@@ -2,7 +2,7 @@
   "required": true,
   "package": "io.github.sonofvader12.consolecrafting.client.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["ClientPacketListenerMixin", "MinecraftMixin"],
+  "client": ["ClientPacketListenerMixin", "KeyboardHandlerMixin", "LocalPlayerMixin", "MinecraftMixin"],
   "injectors": {
     "defaultRequire": 1
   }
